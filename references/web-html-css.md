@@ -251,9 +251,10 @@ Decouples **Theme Surface RGB** (`[data-theme]`) from **Per-Region Ink Polarity*
 > **The Verified Solution — Single-Stream $C^2$-Continuous Pipeline (`7` primitives default / `10` for 3-channel hero)**:
 > 1. **ONE Single Pre-Displacement Blur**: `<feGaussianBlur stdDeviation="blurStd" edgeMode="duplicate"/>` (`0px` at 0%, `~3.6px` at 30% opacity, `~10px` at 78%+). Because displacement runs **AFTER** this single smooth blur (and NEVER with CSS `blur()` chained after `url(#...)`), the entire glass surface belongs to **one continuous optical space** — mathematically **0% seam, 0% layering, 0% saturation ring**!
 > 2. **Compact `256px` Normal Map (`9×` Less GPU Bandwidth)**: Quartic Snell normal fields are smooth & low-frequency; a `256px`-capped RGBA PNG upsamples bilinearly with zero stair-stepping and builds in `< 0.2 ms`.
-> 3. **Two Quality Tiers (Both Zero-Seam!)**:
->    - **Default `"fast-rc"` (`7` primitives — 1 blur + 2-ch Red/Cyan Snell dispersion)**: `scaleR = scaleG * 0.87`, `scaleCB = scaleG * 1.13`, screen-blended losslessly. **3.15× faster** (`55–60 fps` across 16 cards!) with crisp warm-red / cool-cyan glass dispersion along curved rims.
->    - **Optional `"rgb"` (`10` primitives — 1 blur + 3-ch Red/Green/Blue dispersion)**: Add `data-lg-quality="rgb"` on hero showcases, draggable crystal lenses, floating docks, or modals for full 3-channel prism separation.
+> 3. **Three Seamless Quality Tiers (Sub-Stroke-Width Dispersion — Zero 3-Layer Text Ghosting!)**:
+>    - **Default `"fast-rc"` (`7` primitives — 1 blur + 2-ch Red/Cyan Snell dispersion)**: `dispersion = 0.042` (`scaleR = scaleG * 0.958`, `scaleCB = scaleG * 1.042` -> **`~1.2px` total R-to-B spread**, strictly below UI font stroke width so thin text NEVER tears into stacked yellow/magenta/cyan ghost copies!). **3.15× faster** (`55–60 fps` across 16 cards!).
+>    - **Optional `"rgb"` (`10` primitives — 1 blur + 3-ch Red/Green/Blue dispersion)**: Add `data-lg-quality="rgb"` on hero showcases, draggable crystal lenses, floating docks, or modals for refined 3-channel prism edges (still locked to `2 * disp * maxDispPx <= 1.5px`).
+>    - **Optional `"pure"` (`3` primitives — 1 blur + 1 single `<feDisplacementMap>`)**: Pure single-pass Snell refraction with zero multi-channel blending, ideal over dense tiny monospace tables.
 > 4. **Automatic `IntersectionObserver` Viewport Culling (`rootMargin: "120px"`)**: Only surfaces currently near/inside the viewport keep `backdrop-filter: url(#fid)` bound; scrolled-offscreen cards pause automatically -> locked **60fps scrolling** even on 20–30 card pages!
 
 ```js
@@ -287,7 +288,7 @@ export function createSnellMapDataUrl(
   height,
   radius,
   bevel,
-  { ior = 1.65, steepness = 1.85, isPill = false, maxDim = 256 } = {},
+  { ior = 1.60, steepness = 1.60, isPill = false, maxDim = 256 } = {},
 ) {
   const s = Math.min(1, maxDim / Math.max(width, height, 1));
   const w = Math.max(32, Math.round(width * s));
@@ -332,10 +333,11 @@ export function createSnellMapDataUrl(
       if (depth >= bev) continue;
 
       const u = 1.0 - depth / bev; // 0 at bevel inner boundary -> 1 at outer silhouette
-      const us = u * 0.94;
+      // Keep u_s <= 0.88 so outer 4px slope stays smooth & monotonic (prevents 8-bit vertical stair-stepping!)
+      const us = u * 0.88;
       const u2 = us * us;
       // C2-continuous quartic lip slope: f(0)=f'(0)=f''(0)=0 -> seamless transition into flat center
-      const slope = (u2 * us) * Math.pow(Math.max(1.0 - u2 * u2, 0.006), -0.75);
+      const slope = (u2 * us) * Math.pow(Math.max(1.0 - u2 * u2, 0.015), -0.75);
 
       const sx = px >= 0 ? 1 : -1, sy = py >= 0 ? 1 : -1;
       let gx, gy;
@@ -399,7 +401,7 @@ function getSvgDefsRoot() {
  */
 export function mountLiquidGlassAll(
   selector = ".lg-surface, .lg-pill",
-  { opacity = 0.30, dispersion = 0.13, defaultQuality = "fast-rc" } = {},
+  { opacity = 0.30, dispersion = 0.042, defaultQuality = "fast-rc" } = {},
 ) {
   const state = { opacity, dispersion, enabled: true, entries: new Map(), nextId: 0 };
   if (!supportsBackdropSvgFilter()) {
@@ -446,21 +448,24 @@ export function mountLiquidGlassAll(
       ? Math.min(Math.min(wCss, hCss) * 0.48, 28)
       : Math.min(Math.min(wCss, hCss) * 0.35, 24);
     const href = createSnellMapDataUrl(wCss, hCss, radius, bevel, {
-      ior: isPill ? 1.70 : 1.65,
-      steepness: isPill ? 2.02 : 1.85,
+      ior: isPill ? 1.62 : 1.60,
+      steepness: isPill ? 1.65 : 1.60,
       isPill,
       maxDim: 256,
     });
 
     // CRITICAL: feDisplacementMap evaluates scale * (channel - 0.5), so scale = 2 * maxDispPx!
-    // Cap maxDispPx <= bevel * 0.86 to strictly prevent edge fold-back/inversion.
-    const maxDispPx = isPill ? Math.min(Math.min(wCss, hCss) * 0.40, 22) : Math.min(bevel * 0.86, 21);
+    // Cap maxDispPx <= bevel * 0.65 (max 15px) & total R-to-B spread (2 * disp * maxDispPx <= 1.5px)
+    // so thin 12-16px UI text bends smoothly without 8-bit stair-stepping or 3-layer CMY ghosting!
+    const maxDispPx = isPill ? Math.min(Math.min(wCss, hCss) * 0.34, 15) : Math.min(bevel * 0.65, 15);
     const scaleG = maxDispPx * 2.0;
-    const disp = state.dispersion;
+    const disp = Math.min(state.dispersion, 0.75 / Math.max(maxDispPx, 1));
     const blurStd = computeBlur(el, state.opacity);
     const quality = el.dataset.lgQuality || defaultQuality;
 
-    const dispBody = quality === "rgb"
+    const dispBody = quality === "pure" || disp <= 0.001
+      ? `<feDisplacementMap in="src" in2="map" scale="${scaleG.toFixed(1)}" xChannelSelector="R" yChannelSelector="G"/>`
+      : quality === "rgb"
       ? `
         <feDisplacementMap in="src" in2="map" scale="${(scaleG * (1 - disp)).toFixed(1)}" xChannelSelector="R" yChannelSelector="G" result="dR"/>
         <feColorMatrix in="dR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="cR"/>
@@ -707,7 +712,7 @@ export class FluidAxis {
 2. **NEVER call `ctx.getImageData()` on a full-screen canvas inside `scroll` handlers**: Forces 15–40 ms synchronous GPU-to-CPU VRAM readback stalls on every scroll event! Cache a tiny `160×100` downsampled buffer ONCE on scene change (`createBackdropLumaCache`).
 3. **NEVER leave 20+ full-resolution (`768px`) 16-primitive SVG filters active offscreen during scroll**: Cap normal maps to `256px` (`9×` less GPU texture bandwidth), default dense grids to `"fast-rc"` (`7` primitives), reserve `"rgb"` (`10` primitives) for hero/dock/lenses, and attach `IntersectionObserver` culling (`rootMargin: "120px"`).
 4. **NEVER put CSS `blur(...)` AFTER `url(#...)` in `backdrop-filter`**: CSS applies filter functions left-to-right! Writing `backdrop-filter: url(#bevel) blur(12px)` smears the entire curved bevel flat back into ordinary frosted glass. Always run the single `<feGaussianBlur>` INSIDE `<filter>` BEFORE `<feDisplacementMap>`.
-5. **NEVER forget `<feDisplacementMap>`'s `±0.5` range (2× factor)**: W3C SVG evaluates `x + scale * (R/255 - 0.5)`, so max pixel shift is `0.5 * scale`. Always pass `scale = 2.0 * maxDispPx` and cap `maxDispPx <= bevel * 0.86` (strictly below inversion/fold-back).
+5. **NEVER let SVG chromatic dispersion spread (`2 * disp * maxDispPx`) exceed `1.5px` (and never forget `feDisplacementMap`'s `±0.5` factor)**: SVG `<filter>` simulates chromatic dispersion by running 2–3 `<feDisplacementMap>` passes at slightly different `scale` values and recombining via `<feBlend mode="screen">`. Passing `disp = 0.13` with `maxDispPx = 22px` separates R and B by **`5.7px`** — tearing 12–16px UI letters (`1.5px` stroke width) apart into **3 visibly stacked yellow/magenta/cyan ghost copies**! Clamp `maxDispPx <= min(bevel * 0.65, 15)` (`scale = 2 * maxDispPx`), `us = u * 0.88` (prevents 8-bit vertical stair-stepping), and `2 * disp * maxDispPx <= 1.5px` (`disp ≈ 0.042`, matching real glass ~1.2px fringe width), or use `data-lg-quality="pure"` for single-pass pure refraction.
 6. **NEVER write `el.style.webkitBackdropFilter = ...` after `el.style.backdropFilter = url(#...)` in JS**: In Chromium, `webkitBackdropFilter` aliases `backdropFilter` and silently overwrites/deletes `url(#...)`! Keep `-webkit-backdrop-filter` in the CSS stylesheet only.
 7. **ALWAYS use `filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse"` with explicit pixel `width`/`height` on `<filter>` and `<feImage>`** (and NEVER set `display: none` on `<svg id="lg-svg-defs">`): Under default `primitiveUnits="userSpaceOnUse"`, percentage `width="100%"` on `<feImage>` resolves against the `0×0` SVG viewport, collapsing the displacement map to nothing!
 8. **NEVER put `overflow: hidden` directly on `.lg-surface` (nor `opacity < 1` / `filter` on an ancestor)**: `overflow: hidden` clips `L1–L4` outer shadows off (clip an inner `.lg-clip` wrapper instead); ancestor `opacity < 1` creates a Backdrop Root that breaks nested `backdrop-filter` glass.
