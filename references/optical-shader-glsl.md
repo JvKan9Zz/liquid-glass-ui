@@ -218,24 +218,16 @@ Distilled from production desktop tuning and open-source WebGL2 Liquid Glass stu
          color = mix(color, max(color, rim_env * 1.15), mirror_w);
      }
      ```
-2. **Cursor-Reactive Rim Highlight (`cursorLight`) & Press Internal Caustic Glow (`GLOW`)**:
-   - Pass `uniform vec2 pointer_local;` (logical px relative to widget center), `uniform float hover_light;` (`0..1`), `uniform float press_glow;` (`0..1`, driven by fast exponential rise `60/s` → `0.2s` hold → decay `5.5/s` on click/select, or `0.05s` hold / `11/s` decay for `GLOW_BRIEF`), and `uniform float glow_radius;` (`clamp(max(surface_size.x, surface_size.y) * 0.9, 36.0, 180.0)`). **Halts completely at rest (`0.0%` idle redraws!)**:
+2. **Subtle Discrete Button Click Glow (`GLOW` — Buttons ONLY, NEVER Cursor-Following Flashlight on Cards!)**:
+   - **Hard Rule**: NEVER apply a cursor-following radial white spotlight / hover-glow blob onto cards, panels, or behind slider tracks (that looks like dated reveal-flashlight UI, NOT clean Apple Liquid Glass — `GlassCard` ALWAYS uses pure fixed dual-lobe studio Fresnel + `MIRROR` only!).
+   - Reserve brief fixed-point internal luminance lift (`GLOW`, anchored strictly at `pointerdown`, NEVER tracking cursor movement!) for **discrete small glass buttons / menu item selection** (`0.0%` idle redraws once decayed):
      ```glsl
-     // Cursor-lean studio specular along the 1px Fresnel rim (runs ONLY in ~15% bevel pixels!)
-     if (hover_light > 0.001) {
-         vec2 to_ptr = pointer_local - p;
-         float ptr_dist = length(to_ptr);
-         vec2 L_ptr = to_ptr / max(ptr_dist, 1.0);
-         float ptr_falloff = exp(-(ptr_dist * ptr_dist) / max(glow_radius * glow_radius * 0.45, 1.0));
-         float ptr_rim = razor_rim * pow(max(dot(grad, L_ptr), 0.0), 1.4) * ptr_falloff;
-         color += spec_tint * (ptr_rim * mix(0.30, 0.16, dark) * hover_light * settle_att);
-     }
-     // Press / selection internal caustic luminance lift: L^(1 / (1 + amount)) around click point
+     // Fixed-point button click luminance lift (buttons ONLY, never cards or dragged sliders!)
      if (press_glow > 0.001) {
-         float g_dist = length(p - pointer_local);
+         float g_dist = length(p - press_origin_local);
          float g_env = exp(-(g_dist * g_dist) / max(glow_radius * glow_radius, 1.0)) * press_glow;
-         float lift = g_env * mix(0.55, 0.42, dark);
-         color = mix(color, pow(max(color, vec3(0.001)), vec3(1.0 / (1.0 + lift * 2.2))) + spec_tint * (lift * 0.18), g_env);
+         float lift = g_env * mix(0.45, 0.34, dark);
+         color = mix(color, pow(max(color, vec3(0.001)), vec3(1.0 / (1.0 + lift * 1.8))) + spec_tint * (lift * 0.14), g_env);
      }
      ```
 3. **Luminous Frosted Saturation Curve (Milk-Glass Vibrancy)**:

@@ -92,7 +92,7 @@ export const QUICK_TEMPO = {
   1. Recessed well (`well`) sits underneath; accent fill (`#3291FF`) fades in with `alpha = clamp(fill.x, 0, 1)`.
   2. When `fill.x > 0.02`, draw the checkmark polyline `[-0.27, 0.02] → [-0.08, 0.20] → [0.29, -0.20]` (`lineWidth = 0.13 * box`, round cap/join) with `dashArray = [L, L]`, `dashOffset = L * (1 - fill.x)` — so checking draws the tick smoothly in sync with the fill, and unchecking erases it backward!
   3. On press/hold, the overhanging glass cap swells to **`1.18×`** (`120 → 141.6` units), boosting refraction & rim specular while keeping the checkmark crisp underneath.
-  4. **Mandatory Web Optical Lens**: NEVER render the Checkbox cap as a flat CSS radial-gradient div with zero `backdrop-filter`! On Web, mount either **WebGL2 3D Control Dome** ([web-html-css.md §5.1](./web-html-css.md)) or **`.lg-micro-lens` + `mountMicroLens(capEl, fid, { maxDispPx: 5.0 })`** ([web-html-css.md §2.2](./web-html-css.md)), scaling via GPU `transform: scale(1..1.18)`.
+  4. **Mandatory Web Optical Lens**: NEVER render the Checkbox cap as a flat CSS radial-gradient div with zero `backdrop-filter`! On Web, call the 1-line drop-in **`mountWebGL2Control(host, "checkbox", ...)`** ([web-html-css.md §2](./web-html-css.md)) by default (or `.lg-micro-lens` + `mountMicroLens(capEl, fid, { maxDispPx: 5.0 })` in §3.2 when WebGL2 is unavailable).
 
 ### 2.2 Switch (Opaque White Pill → `1.55×` Clear Refractive Lens While Held OR Travelling!)
 - **Geometry**: Track `137×60`, resting knob `81×51`, inset `4.5`, travel `47` design units (`heights: sm 22px / md 28px / lg 36px`).
@@ -106,7 +106,7 @@ export const QUICK_TEMPO = {
   - Interpolate `frost = 1 - clamp(press.x, 0, 1)` and `clear = 1 - frost`:
     - **At rest (`press = 0`)**: Crisp solid white pill (`#FFFFFF` / `#E9EBEF`), `shadow = 0`, refraction attenuated (`0.06×`).
     - **While pressed, dragged, OR gliding across the track (`press → 1`)**: Knob expands to **`1.55×`** (`125.55 × 79.05` units) and turns **crystal clear (`frost → 0`)**, revealing full Snell refraction (`26`), chromatic dispersion, Fresnel rim, top elliptical reflection crescent, caustic glint, and L2 drop shadow refracting the colored track top/bottom borders underneath!
-  - **Mandatory Web Optical Lens**: NEVER use plain CSS `backdrop-filter: blur(1.6px)` for the active Switch knob (that leaves track borders completely straight like frosted plastic)! On Web, render the knob via **WebGL2 3D Control Dome** ([web-html-css.md §5.1](./web-html-css.md)) or **`.lg-micro-lens` + `mountMicroLens(knobEl, fid, { maxDispPx: 13.0 })`** scaled via `transform: scale(1..1.55)` so the track borders visibly bend inside the droplet!
+  - **Mandatory Web Optical Lens**: NEVER use plain CSS `backdrop-filter: blur(1.6px)` for the active Switch knob (that leaves track borders completely straight like frosted plastic)! On Web, call the 1-line drop-in **`mountWebGL2Control(host, "switch", ...)`** ([web-html-css.md §2](./web-html-css.md)) by default (or `.lg-micro-lens` + `mountMicroLens(knobEl, fid, { maxDispPx: 13.0 })` in §3.2 when WebGL2 is unavailable) so the track borders visibly bend inside the droplet!
   - Track accent color (`#C6C5C9 → #3291FF`) blends continuously by `clamp(pos.x, 0, 1)`.
 
 ### 2.3 Slider & Tabs (`GlassLens` Resting-Flat → Travelling-Crystal Pattern)
