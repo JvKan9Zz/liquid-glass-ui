@@ -717,3 +717,16 @@ export class FluidAxis {
 7. **ALWAYS use `filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse"` with explicit pixel `width`/`height` on `<filter>` and `<feImage>`** (and NEVER set `display: none` on `<svg id="lg-svg-defs">`): Under default `primitiveUnits="userSpaceOnUse"`, percentage `width="100%"` on `<feImage>` resolves against the `0×0` SVG viewport, collapsing the displacement map to nothing!
 8. **NEVER put `overflow: hidden` directly on `.lg-surface` (nor `opacity < 1` / `filter` on an ancestor)**: `overflow: hidden` clips `L1–L4` outer shadows off (clip an inner `.lg-clip` wrapper instead); ancestor `opacity < 1` creates a Backdrop Root that breaks nested `backdrop-filter` glass.
 9. **Always pair `12px`–`16px` grid gaps with `.lg-l1`**: The negative spread (`-2.5px` / `-5px`) on `--lg-shadow-l1` is calibrated so adjacent dashboard cards separated by `12px` stay crisp with zero muddy gutter overlap.
+
+---
+
+## 5. Cross-Browser Shared-WebGL2 Upgrade Path (Chrome + Safari + Firefox + React)
+
+When a Web app requires **32-bit float refraction & chromatic dispersion across ALL browsers (including Safari and Firefox)**, **`MIRROR` neighbor rim color reflections**, or **`COHESION` button fusion**—and cannot stay within Chromium's 8-bit SVG `<feDisplacementMap>` bounds—adopt the **Single Shared WebGL2 Engine** architecture (proven in production by `bilalgursen/liquid-glass` v3.2):
+
+1. **One Shared WebGL2 Context + Lightweight 2D Canvas Blit**: Never allocate one WebGL context per glass card (browsers cap active WebGL contexts at ~8–16). Render all visible glass surfaces through ONE offscreen WebGL2 context running GLSL ES 3.00 ([optical-shader-glsl.md](./optical-shader-glsl.md)) and blit each card's output into its own `aria-hidden` 2D `<canvas>`.
+2. **Pause Loop Completely at Rest (`0.0%` Idle CPU/GPU)**: Wake `requestAnimationFrame` ONLY when a spring (`FluidAxis` / `PULL` / `MORPH`) is moving, `pointer_local` changes over a hovered surface, or the backdrop texture marks dirty—immediately stop `rAF` once settled.
+3. **Backdrop Acquisition Trade-Offs (Be Transparent)**:
+   - **Canvas / WebGL / Video / Image scenes**: Upload the background texture directly to WebGL2 (fastest, 100% pixel-accurate, zero DOM snapshot overhead).
+   - **Arbitrary Live HTML DOM behind glass**: Requires a Canvas2D DOM snapshotter (`dom-snapshot` style) painting background colors, gradients, images, text, and inline SVGs in CSS paint order—note that DOM snapshotting typically omits underlying CSS `box-shadow`, `::before`/`::after`, masks, and 3D transforms, and is best suited for showcase/widget surfaces rather than deeply nested form-heavy enterprise dashboards.
+   - Always retain the CSS base from Section 1 as an automatic fallback before WebGL2 initializes, if WebGL2 is unavailable, or when `prefers-reduced-transparency` / `prefers-reduced-motion` is enabled.

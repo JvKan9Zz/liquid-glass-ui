@@ -3,35 +3,36 @@
 [中文](./README.md) | [English](./README.en.md)
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-liquid--glass--ui-2563eb?style=flat-square)](./SKILL.md)
+[![Version](https://img.shields.io/badge/Version-v1.1.0-0ea5e9?style=flat-square)](./SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a?style=flat-square)](./LICENSE)
-[![Platforms](https://img.shields.io/badge/Platforms-OpenGL%20%7C%20WebGL2%20%7C%20Web%20CSS%2FSVG%20%7C%20macOS-0284c7?style=flat-square)](#platform--browser-support-matrix)
+[![Languages](https://img.shields.io/badge/Languages-Rust%20%7C%20C%2B%2B%20%7C%20Python%20%7C%20Java%20%7C%20C%23%20%7C%20Flutter%20%7C%20Web-0284c7?style=flat-square)](#multi-language--cross-platform-support-matrix)
 
-A production-verified **Apple-inspired Liquid Glass UI & `L0–L4` Multi-Layer Elevation Shadow** Agent Skill distilled from 15 rounds of live-window optical tuning, iGPU profiling on [PortCanvas](https://github.com/JvKan9Zz/PortCanvas), and live Chromium pixel/FPS benchmarking.
+A production-verified, multi-language **Apple-inspired Liquid Glass UI & `L0–L4` Multi-Layer Elevation Shadow** Agent Skill—distilled from 15 rounds of live-window optical tuning and iGPU profiling on [PortCanvas](https://github.com/JvKan9Zz/PortCanvas), live Chromium pixel/FPS benchmarking, and living-glass interaction insights from [`bilalgursen/liquid-glass`](https://github.com/bilalgursen/liquid-glass).
 
-Instead of generating flat `backdrop-filter: blur()` frosted boxes, agents equipped with this skill build **authentic 3D Snell edge refraction, chromatic dispersion, zero-seam single-stream optics, razor-thin 1.25px dual-lobe Fresnel rims, negative-spread 3-layer elevation shadows, `FluidAxis` elastic jelly capsules, and linear-sRGB adaptive ink polarity**.
+Instead of generating flat `backdrop-filter: blur()` frosted boxes, agents equipped with this skill build **authentic 3D Snell edge refraction, sub-stroke chromatic dispersion (`<= 1.5px`), neighbor rim color mirroring (`MIRROR`), cursor-reactive rim light (`cursorLight`/`GLOW`), negative-spread `L0–L4` 3-layer shadows, `FluidAxis` jelly capsules & tactile button `PULL`, and linear-sRGB adaptive ink** across **Web, Python, C++, Java/Kotlin, C#, Flutter, Rust, and macOS**.
 
 ---
 
 ## Key Highlights
 
-1. **True Optical Edge Refraction & Chromatic Dispersion (Not Plain Frosted Glass)**
-   - **Native GPU / WebGL2 (`GLSL 330 / ES 300`)**: Inline Z-order VRAM capture, 640px-capped Dual-Kawase blur pyramid, pre-SDF fast path skipping ~85% flat interior pixels, and zero-mean chromatic dispersion carry.
-   - **Web / HTML / CSS (Chromium-Verified)**: **Zero-Seam Single-Stream $C^2$-Continuous SVG `<filter>` Engine** (1 pre-displacement blur → `256px` normal map → 3D Snell refraction + 2-channel `"fast-rc"` / 3-channel `"rgb"` prismatic dispersion → automatic `IntersectionObserver` viewport culling). Eliminates dual-zone bevel layering/seams completely and lifts live 16-card Chromium scroll performance from `17.3 fps` to `55–60 fps`.
-2. **Continuous `0% → 100%` Optical Curve & Decoupled Surface/Ink Polarity**
-   - Crystal clear at `0%` (zero white fog), smooth frost ramp across `0% → 72%`, luminous tinted glass at `100%`, dark-mode perceptual gamma compensation, and fixed `50%` readability guardrail for secondary modals/popovers/menus.
-   - Theme surface RGB (`#F2F7FF` ice white in Light; `#131C2B` obsidian in Dark) is strictly separated from per-region foreground ink polarity (`16×10` golden-ratio linear-sRGB $Y = c^{2.2}$ sampling, backed by a zero-stall `160×100` offscreen cache on Web).
-3. **Default 5-Tier Multi-Layer Shadow Hierarchy (`L0–L4`)**
-   - **Contact AO + Negative-Spread Directional Key + Long-Tail Atmospheric Ambient** in cool slate-indigo / obsidian-navy hues — keeping `12px` card gutters completely clean across both GPU analytical Gaussian-CDF shaders and drop-in CSS variables.
-4. **iOS 26/27 Elastic Interaction Physics**
-   - Outward elastic press swell (`1.045–1.06×`) with crystal clarity morph, two-endpoint coupled `FluidAxis` jelly capsules, and refractive slider thumbs — auto-halting at **0.0% idle CPU/GPU**.
-5. **15 Hard-Won Production Pitfalls + 11-Point Mandatory QA Checklist**
-   - Prevents offscreen `clip: true` black boxes, post-blur refraction erasure, missing `±0.5` SVG displacement scale factor, `webkitBackdropFilter` alias clobbering, dual-zone bevel ghosting, `#999999` mid-gray traps, and missing accessibility fallbacks.
+1. **True Optical Edge Refraction, Sub-Stroke Dispersion & Living Rim Optics**
+   - **Native GPU / Cross-Language Shaders (`GLSL 330 / ES 300 / SkSL / WGSL / HLSL / Impeller`)**: Inline Z-order VRAM capture, 640px-capped Dual-Kawase blur pyramid, pre-SDF fast path skipping ~85% flat interior pixels, and zero-mean chromatic dispersion carry.
+   - **Living Glass Optics (New in `v1.1.0`)**: Zero-extra-FBO **`MIRROR` colored neighbor rim reflections** reusing the already-captured outer `blurred` halo, **`cursorLight` & `GLOW`** hover/press highlights (`0%` idle redraws), luminous milk-glass frosted saturation curve, and optional **`COHESION` SDF meniscus fusion** for adjacent grouped toolbar buttons (`<= 6px` gap).
+   - **Web / HTML / CSS (Chromium-Verified)**: **Zero-Seam Single-Stream $C^2$-Continuous SVG `<filter>` Engine** (1 pre-blur → `256px` normal map → 3D Snell bend + `<= 1.5px` sub-stroke dispersion preventing 3-layer CMY text tearing → `IntersectionObserver` culling, benchmarked at `55–60 fps` across 16 cards), plus a **Single Shared WebGL2 Context** upgrade guide for full float precision on Safari & Firefox.
+2. **Multi-Language Support Out of the Box (New [`cross-language-bindings.md`](./references/cross-language-bindings.md))**
+   - Covers **Python (`PySide6`/`PyQt6`/`moderngl`), C++ (`Dear ImGui`/`Qt 6`/`SDL`/`Skia`), Java & Kotlin (`Compose Skiko`/`LWJGL`/`JavaFX`/`Swing`), C# (`Avalonia`/`SkiaSharp`/`WinUI 3`), Flutter (`Impeller ImageFilter.shader`), Rust (`Slint`/`FemtoVG`/`wgpu`), macOS native `NSGlassEffectView`, and Web**, with zero-dependency Python / C++17 / Java / JS implementations of `FluidAxis` and `16×10` linear-sRGB adaptive ink detection.
+3. **Continuous `0% → 100%` Optical Curve & Decoupled Surface/Ink Polarity**
+   - Crystal clear at `0%`, smooth frost ramp `0% → 72%`, luminous frosted vibrancy at `100%`, dark-mode gamma compensation, fixed `50%` overlay readability guardrail, and per-region linear-sRGB ($Y = c^{2.2}$) ink polarity backed by zero-stall `160×100` cached sampling.
+4. **Default 5-Tier Multi-Layer Shadow Hierarchy (`L0–L4`) + `8/12/16px` Layout Grammar**
+   - **Contact AO + Negative-Spread Directional Key + Long-Tail Atmospheric Ambient** in cool slate-indigo / obsidian-navy hues—keeping `12px` card gutters spotless across both GPU analytical Gaussian-CDF shaders and CSS/toolkit tokens.
+5. **iOS 26/27 Elastic Physics + 15 Pitfalls & 11-Point Mandatory QA Checklist**
+   - Outward elastic press swell, `FluidAxis` jelly capsules, damped button `PULL`, spring popover `MORPH` (at Frame 1 `opacity = 1.0`), auto-halting to **0.0% idle CPU/GPU**.
 
 ---
 
 ## Installation
 
-`SKILL.md` and `references/` live at the repository root so both CLI installers and direct `git clone` work out of the box:
+`SKILL.md` and `references/` live at the repository root so both CLI installers and direct `git clone` work immediately:
 
 ### Option 1: `skills` CLI
 
@@ -63,20 +64,25 @@ git clone https://github.com/JvKan9Zz/liquid-glass-ui.git ~/.claude/skills/liqui
 
 ## Example Prompts
 
-- *"Use `liquid-glass-ui` to build a web dashboard with genuine curved Snell edge refraction, chromatic dispersion, L0–L4 multi-layer shadows, Light/Dark switching, 0–100% opacity slider, and an elastic jelly navigation pill."*
-- *"Audit and upgrade my existing cards with `liquid-glass-ui` so adjacent 12px gutters stay clean and L1/L3+/L4 elevation hierarchy is unmistakable."*
-- *"Follow `liquid-glass-ui` (`optical-shader-glsl.md`) to implement an iGPU-friendly Dual-Kawase Liquid Glass & 3-layer Gaussian-CDF shadow pass in our OpenGL / WebGL2 renderer."*
+- **Web**: *"Use `liquid-glass-ui` to build a web dashboard with zero-seam Snell edge refraction, sub-stroke chromatic dispersion, L0–L4 shadows, and an elastic jelly navigation bar."*
+- **Python**: *"Follow `liquid-glass-ui` to build a PySide6 + QOpenGLWidget Liquid Glass dashboard with Light/Dark switching and adaptive ink legibility."*
+- **C++**: *"Use `liquid-glass-ui` (`cross-language-bindings.md`) to add inline Z-order Liquid Glass, `MIRROR` rim reflections, and 3-layer shadows to our Dear ImGui OpenGL3 panels."*
+- **Java / Kotlin**: *"Apply `liquid-glass-ui` to implement Liquid Glass cards and L0–L4 elevation hierarchy in Compose Desktop (Skiko SkSL) or JavaFX."*
 
 ---
 
-## Platform & Browser Support Matrix
+## Multi-Language & Cross-Platform Support Matrix
 
-| Platform / Engine | Strategy | Refraction & Dispersion | Shadows & Physics |
-| --- | --- | :---: | :---: |
-| **OpenGL 3.3 / GLES 3.0 / WebGL2 / WGSL / Metal** | Inline local capture + Dual-Kawase + single-pass optical shader | ✅ Full 3D Snell + RGB dispersion | ✅ Analytical 3-layer Gaussian-CDF + `FluidAxis` |
-| **macOS 13–26+ Native** | OS-native `NSGlassEffectView` / `NSVisualEffectView` (Plan B) | ✅ Native macOS Liquid Glass | ✅ Native shadows + Accessibility policy sync |
-| **Chrome / Edge / Arc / Brave / Electron / WebView2** | Single-stream SVG `<filter>` (`backdrop-filter: url(#...)`) + viewport culling | ✅ Live DOM curved refraction + dispersion | ✅ CSS `L0–L4` shadows + JS `FluidAxis` |
-| **Safari / Firefox (Pure DOM)** | Graceful CSS `backdrop-filter: blur() saturate()` + inner caustic + Fresnel rim | ⚠️ Engine does not yet support SVG `url(#...)` in `backdrop-filter` (use WebGL2 for cross-browser refraction) | ✅ Full shadows, Fresnel rim, physics & adaptive ink |
+| Language / Platform | Tier 1 (True GPU Refraction + Dispersion) | Tier 2 (2D Toolkit Graceful Fallback) |
+| --- | --- | --- |
+| **Rust** | FemtoVG / Slint / wgpu / egui (inline `glBlitFramebuffer` + Dual-Kawase + `GLASS_V2_FRAG`) | WCAG AAA solid high-contrast fallback |
+| **C++** | Dear ImGui (`ImDrawList::AddCallback`) / Qt 6 (`QOpenGLWidget` / QML `ShaderEffect`) / SDL+GL / Skia `SkRuntimeEffect` | Qt `QPainter` cached blur + 3-layer shadows + C++17 `FluidAxis` |
+| **Python** | PySide6 / PyQt6 (`QOpenGLWidget` / Qt Quick 6 `ShaderEffect` + `qsb`) / `moderngl` + `glfw` | PySide6 `QPainter` / CustomTkinter cached blur + Python `FluidAxis` & adaptive ink |
+| **Java / Kotlin** | Compose Multiplatform Desktop (Skiko `RuntimeEffect` SkSL) / LWJGL 3 / JOGL | JavaFX (3-layer `DropShadow` + cached blur) / Swing `Graphics2D` + Java `FluidAxis` |
+| **C# / .NET** | Avalonia UI / MAUI (`SkiaSharp.SKRuntimeEffect`) / Silk.NET / WinUI 3 + Win2D HLSL | WinUI 3 `DesktopAcrylicController` / WPF multi-layer shadows |
+| **Flutter / Dart** | Flutter 3.24+ Impeller (`BackdropFilter(filter: ImageFilter.shader(...))`) | `ImageFilter.blur` + negative-spread `BoxShadow` L0–L4 |
+| **macOS 13–26+** | OS-native `NSGlassEffectView` / `NSVisualEffectView` (Plan B) | Automatic OS `Reduce Transparency` policy sync |
+| **Web (HTML/CSS/JS/React)** | Chrome/Edge/Electron: Single-stream zero-seam SVG `<filter>`; Cross-browser (incl. Safari/Firefox): Single Shared WebGL2 Context | Safari/Firefox pure-DOM graceful CSS `blur()` + inner caustic + 1.25px Fresnel rim + L0–L4 shadows |
 
 ---
 
@@ -84,16 +90,18 @@ git clone https://github.com/JvKan9Zz/liquid-glass-ui.git ~/.claude/skills/liqui
 
 | File | Purpose |
 | --- | --- |
-| [`SKILL.md`](./SKILL.md) | Master workflow: platform decision matrix, non-negotiable optical rules, `L0–L4` shadow table, and 5-step implementation guide |
-| [`references/web-html-css.md`](./references/web-html-css.md) | Complete Web / HTML / CSS toolkit: theme/ink decoupled CSS tokens, 1.25px Fresnel rim, **zero-seam 60fps single-stream Snell + dispersion SVG engine**, `160×100` cached ink detector, and `FluidAxis` |
-| [`references/optical-shader-glsl.md`](./references/optical-shader-glsl.md) | Production GLSL 330 / ES 300 pipeline: Dual-Kawase blur, squircle SDF, ~85% flat interior fast path, non-inverting Snell refraction, zero-mean dispersion carry, and persistent backdrop caches |
-| [`references/multi-layer-shadows.md`](./references/multi-layer-shadows.md) | Analytical 3-layer Gaussian-CDF shadow math, premultiplied energy-conserving composition, small-widget scaling, outer feathering, and drop-in CSS `L0–L4` shadow tokens |
-| [`references/interaction-and-adaptive-ink.md`](./references/interaction-and-adaptive-ink.md) | iOS 26/27 elastic press swell & crystal morph, two-endpoint `FluidAxis` jelly capsule physics, deterministic vs. video hysteresis adaptive ink, and independent multi-overlay polarity |
+| [`SKILL.md`](./SKILL.md) | Master workflow: multi-language decision matrix, core & living optical rules, `L0–L4` shadow table, and 5-step guide |
+| [`references/cross-language-bindings.md`](./references/cross-language-bindings.md) | **Multi-Language Guide (Python, C++, Java/Kotlin, C#, Flutter)**: framework routing, shader dialect map, and zero-dependency `FluidAxis` + linear-sRGB ink code |
+| [`references/optical-shader-glsl.md`](./references/optical-shader-glsl.md) | Production GLSL 330 / ES 300 pipeline: Dual-Kawase blur, ~85% flat fast path, Snell refraction, **`MIRROR` rim reflections, `cursorLight`/`GLOW`, and `COHESION` fusion** |
+| [`references/web-html-css.md`](./references/web-html-css.md) | Complete Web toolkit: theme/ink tokens, **zero-seam 60fps single-stream SVG engine (`<= 1.5px` sub-stroke dispersion)**, `160×100` cached ink sampler, and **Shared-WebGL2 architecture** |
+| [`references/multi-layer-shadows.md`](./references/multi-layer-shadows.md) | Analytical 3-layer Gaussian-CDF shadow math, premultiplied composition, small-widget scaling, and drop-in CSS/toolkit tokens |
+| [`references/interaction-and-adaptive-ink.md`](./references/interaction-and-adaptive-ink.md) | iOS 26/27 press morph, `FluidAxis` jelly capsules, **button `PULL`, popover `MORPH`, `8/12/16px` layout rhythm**, and adaptive ink |
 | [`references/pitfalls-and-qa-checklist.md`](./references/pitfalls-and-qa-checklist.md) | 15 production regression pitfalls + mandatory 11-point visual, refraction, and performance QA checklist |
 
 ---
 
 ## Credits & License
 
-- Distilled from real-world optical & iGPU engineering in [**PortCanvas**](https://github.com/JvKan9Zz/PortCanvas).
+- Core GPU pipeline, 3-layer analytical shadows, and iGPU optimizations distilled from [**PortCanvas**](https://github.com/JvKan9Zz/PortCanvas).
+- `v1.1.0` living-glass rim optics (`MIRROR`, `cursorLight`/`GLOW`, `COHESION`), button `PULL`, and single shared WebGL2 architecture insights inspired by [**bilalgursen/liquid-glass**](https://github.com/bilalgursen/liquid-glass) (MIT).
 - Released under the [MIT License](./LICENSE).

@@ -204,6 +204,34 @@ vec4 out_glass = vec4(clamp(color, 0.0, 1.0) * alpha, alpha);
 pixel = (out_glass + out_shadow * (1.0 - alpha)) * eff_global_alpha;
 ```
 
-### 3.5 Guaranteed Readable Fallback (`fallback_mode != 0`)
+### 3.5 Living Glass Optics (Near-Zero iGPU Cost Enhancements)
+
+Distilled from production desktop tuning and open-source WebGL2 Liquid Glass studies (`bilalgursen/liquid-glass` v3.2). Every enhancement below runs **strictly in the ~15% outer bevel pixels** (completely skipped by the 85% flat interior fast path!) and adds **zero extra FBO captures**:
+
+1. **Outward Neighbor Rim Mirroring (`MIRROR` — Colored Rim Reflections, 1 Cached Tap)**:
+   - Because local VRAM capture ALREADY pads `18–28px` outside the widget silhouette into `blurred`, sample `blurred` outward along `+grad` on outer rim pixels (`u > 0.45`) to bounce adjacent colored buttons and wallpaper accents softly onto the curved glass sidewall:
+     ```glsl
+     if (quality == 2 && u > 0.45) {
+         vec2 mirror_uv = base_uv + vec2(grad.x, -grad.y) * (14.0 * dpi_scale) / cap_alloc;
+         vec3 rim_env = texture(blurred, capToBlurUv(clampCapUv(mirror_uv))).rgb;
+         float mirror_w = smoothstep(0.45, 0.98, u) * fresnel * mix(0.28, 0.22, dark) * settle_att;
+         color = mix(color, max(color, rim_env * 1.15), mirror_w);
+     }
+     ```
+2. **Cursor-Reactive Rim Highlight (`cursorLight`) & Press Internal Caustic Glow (`GLOW`)**:
+   - Pass `uniform vec2 pointer_local; uniform float hover_light; uniform float press_glow;` (only active while hovering/decaying; **0.0% idle redraws when resting**):
+     - Subtle cursor lean shifts `L1` toward `normalize(pointer_local - p)` when `hover_light > 0.001` (`strength ~ 0.16–0.30`, soft radius `48–120px`), making the 1px Fresnel rim glide alive with mouse movement.
+     - Press bloom adds a soft radial caustic at `pointer_local` (`rise 0.24s`, exponential `fade 0.42s`) that melts smoothly back to `0.0`.
+3. **Luminous Frosted Saturation Curve (Milk-Glass Vibrancy)**:
+   - On Light-mode frosted cards (`30%–85%` opacity), lifting backdrop saturation slightly (`mix(1.14, 1.32, smoothstep(0.15, 0.75, amount))`) keeps underlying colors glowing warmly through the frosted veil instead of washing out grey—while keeping Dark mode protected by `protectExtremeGlare`.
+4. **Optional Adjacent-Button SDF Cohesion (`COHESION`, `melt(a, b, k)`)**:
+   - Strictly for small grouped toolbar buttons placed `<= 6px` apart (never large shell cards): blend neighbor SDF `d_near` via polynomial smooth-min `float h = clamp(0.5 + 0.5 * (d_near - d) / k, 0.0, 1.0); d = mix(d_near, d, h) - k * h * (1.0 - h);` (`k = 2..6px`) to form a seamless liquid meniscus bridge with subtle light bleed (`~0.07`) across hovered neighbors.
+5. **What NOT to Port on Laptop iGPUs**:
+   - Keep **640px Dual-Kawase** blur (do NOT replace with a per-pixel 32-tap golden-angle spiral blur on large fullscreen panels).
+   - Keep **per-region linear-sRGB adaptive ink** (never hardcode static light/dark card text colors over user wallpapers).
+
+---
+
+### 3.6 Guaranteed Readable Fallback (`fallback_mode != 0`)
 
 If live VRAM capture fails, skip all backdrop texture reads on Frame 1 and paint a WCAG AAA frosted fallback matching the surface's active foreground ink polarity (`fallback_mode == 2` → `#181D26` for white ink; `fallback_mode == 1` → `#F4F7FD` for charcoal ink) at `0.95 * alpha`, composited over `out_shadow`.

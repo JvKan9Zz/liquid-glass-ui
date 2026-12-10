@@ -25,6 +25,13 @@ For horizontal segmented tabs and vertical navigation rails:
 - Resting thumb: crisp white solid pill (`~32×19px`, soft subtle drop shadow).
 - Active (pressed/dragged) thumb: expands smoothly (`135ms` in / `245ms` out) into a `~45×29px` crystal-clear lens (`clarity_morph = 1.0`, `press_boost = 1.44`, L2 shadow) that refracts the colored track seam underneath in real time, then shrinks back cleanly to solid white on release.
 
+### 1.4 Tactile Button Pull (`PULL`), Spring Popover Morph (`MORPH`) & Layout Rhythm
+- **Damped Pointer Pull (`PULL`) on Held Buttons**: While holding down a glass button or action pill and nudging the pointer, let the surface subtly lean toward the pointer (`reach = 3–6px`, `resistance = 0.55`, directional stretch capped `<= 12%`) and spring cleanly back on release (`ω = 16, ζ = 0.6`) — halting completely at rest (`0.0%` idle CPU).
+- **Spring Popover/Menu Morph (`MORPH` / `MENU`)**: Open dropdowns, context menus, and popovers with a crisp spring scale + slight lift (`0.94 → 1.0`, `openBounce ~ 0.18`) from the trigger anchor while keeping **Frame 1 `opacity = 1.0`** (prevents offscreen opacity-layer black flash — Pitfall #4).
+- **Layout Spacing Grammar & Suitability**:
+  - Standard rhythm: **`8px`** between sibling controls, **`12px`** between rows and adjacent `L1` panels (calibrated directly to our negative-spread `L1` shadows!), **`16px`** inner panel padding. Place glass buttons closer than `6px` **only** when intentional SDF `COHESION` fusion is enabled.
+  - **Use glass for**: floating shells, toolbars, media/status widgets, popovers, dialogs, sliders, and capsules over color, imagery, gradients, or scrolling content. **Avoid heavy clear-glass refraction on**: dense multi-column data entry forms over flat solid grey backgrounds (nothing to refract, hurts form scanability — use `L0` inset cards instead).
+
 ---
 
 ## 2. Adaptive Foreground Ink System (Zero GPU Readback)
