@@ -605,7 +605,8 @@ export function mountWebGL2Control(host, kind = "switch", { checked = false, onC
       float botCaust = pow(max(N.y, 0.0), 2.2) * fresnel * 0.48;
       float innerSh = (1.0 - hC) * 0.09 * smoothstep(-0.3, 0.8, N.y);
       vec3 crystal = refr * (1.0 - innerSh) + vec3(1.0) * (edge * 0.56 + fresnel * 0.28 + topSpec) + vec3(1.0, 0.96, 0.90) * botCaust;
-      crystal = mix(crystal, vec3(0.08, 0.14, 0.25), smoothstep(1.0, 0.0, max(-d, 0.0)) * 0.15);
+      // Apply subtle outer contrast rim ONLY when crystal lens is active (clear > 0) — NEVER a dark frame on resting pill or track!
+      crystal = mix(crystal, vec3(0.08, 0.14, 0.25), smoothstep(1.0, 0.0, max(-d, 0.0)) * 0.14 * clear);
       vec3 solidPill = vec3(0.99, 0.995, 1.0) - innerSh * 0.22;
       vec3 surf = mix(solidPill, clamp(crystal, 0.0, 1.0), clear);
       vec4 glass = vec4(surf * alpha, alpha);
@@ -692,7 +693,36 @@ export function mountWebGL2Control(host, kind = "switch", { checked = false, onC
   draw();
   return { setChecked(v) { commit(Boolean(v)); }, getChecked: () => on };
 }
+
+/**
+ * 2.3 Liquid Droplet Adhesion Bridge (`COHESION` / `ActionButton` / `BUD`):
+ * NEVER render ActionButton / BUD as plain separated CSS buttons with empty air gaps!
+ * Option A (Best — WebGL2): Combine pill SDF `d1` + droplet SDF `d2` via polynomial smooth-min
+ *   `float h = clamp(0.5 + 0.5 * (d2 - d1) / k, 0.0, 1.0); float d = mix(d2, d1, h) - k * h * (1.0 - h);`
+ *   (`k = clamp(0.26 * pillH, 4.0, 14.0)`), then shade the unified `d` with the exact glass shader above!
+ * Option B (Zero-WebGL HTML/SVG): Apply this SVG gooey metaball filter ONLY to a background shapes layer
+ *   (`.lg-gooey-shapes { filter: url(#lg-gooey-bridge); }`) while keeping crisp icons/text in an unblurred
+ *   sibling overlay layer above it so droplets physically stretch and fuse with a liquid meniscus!
+ */
+export function ensureGooeyAdhesionFilter(blur = 7, contrast = 22, shift = -9) {
+  const svg = document.getElementById("lg-svg-defs") || (() => {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.id = "lg-svg-defs"; s.setAttribute("aria-hidden", "true");
+    s.style.cssText = "position:fixed;width:0;height:0;pointer-events:none;overflow:hidden;";
+    document.body.appendChild(s); return s;
+  })();
+  if (document.getElementById("lg-gooey-bridge")) return;
+  svg.insertAdjacentHTML("beforeend", `
+    <filter id="lg-gooey-bridge" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" result="gBlur"/>
+      <feColorMatrix in="gBlur" type="matrix"
+        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${contrast} ${shift}" result="goo"/>
+      <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+    </filter>`);
+}
 ```
+
+> **Component Coverage Rule**: Call `engine.mountCard(el, { opacity, dark })` not only on big Cards, but ALSO on **Buttons, Floating Docks, Accordions, Toasts, and Tabs lenses** so every interactive component gets true 32-bit float edge refraction & dispersion with **ZERO nested `backdrop-filter` grey-blob artifacts**!
 
 ---
 
@@ -994,15 +1024,17 @@ export class FluidAxis {
 
 ---
 
-## 5. Lethal Web Liquid Glass Gotchas (All 10 Verified in Live Chromium)
+## 5. Lethal Web Liquid Glass Gotchas (All 12 Verified in Live Chromium)
 
-1. **NEVER render `Switch`/`Checkbox`/`Slider`/`Tabs` with plain CSS `blur(1.6px)`**: Always mount `mountWebGL2Control()` (§2) or `mountMicroLens()` (§3.2).
-2. **NEVER put a cursor-following radial flashlight / press-spotlight halo on cards or behind slider tracks**: Looks like dated reveal-glow, NOT Apple Liquid Glass (`GlassCard` keeps pure studio dual-lobe Fresnel rim + `MIRROR` only!).
-3. **NEVER bury cards under `>26%` white `.lg-l0-card` boxes or pale washed-out demo backdrops**: Give cards high-chroma backdrop light to refract & mirror, and keep `L0` boxes breathable.
-4. **NEVER composite a sharp `bevelMask` layer over a blurry interior (`operator="over"`)**: Creates visible inner frame layering (`分层感`) and cuts scroll FPS 3× (`17 fps` vs `55–277 fps`).
-5. **NEVER call `ctx.getImageData()` on scroll**: Cache `160×100` once via `createBackdropLumaCache()`.
-6. **NEVER put CSS `blur()` after `url(#...)` or `webkitBackdropFilter` after `backdropFilter` in JS**: Both silently break SVG refraction in Chromium.
-7. **NEVER exceed `2 * disp * maxDispPx <= 1.4px` on SVG dispersion** (and remember `scale = 2 * maxDispPx`!): Wider spread tears thin UI typography into 3 stacked yellow/magenta/cyan ghost layers.
-8. **ALWAYS use `filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse"` with explicit pixel `width`/`height` on `<filter>` and `<feImage>`** (never `display: none` on `<svg>`).
-9. **NEVER put `overflow: hidden` on `.lg-surface` / `.lg-gl-card` itself** (clips `L1–L4` outer shadows!) or `opacity < 1` on an ancestor of nested `backdrop-filter` elements.
-10. **ALWAYS align `Slider`/`Slide to Confirm` fill bars concentrically and mask hint text behind passing thumbs**.
+1. **NEVER render `Switch`/`Checkbox`/`Slider`/`Tabs`/`ActionButton` with plain CSS `blur(1.6px)`**: Always mount `mountWebGL2Control()` (§2), `engine.mountCard(el)` (§2), or `mountMicroLens()` (§3.2).
+2. **NEVER nest a CSS/SVG `backdrop-filter` child (`Tabs` lens / `Slider` thumb) inside a parent card that ALSO uses CSS `backdrop-filter`**: Chromium creates a Backdrop Root on the parent card, starving the child lens of colorful pixels and turning it into an opaque dark-grey metallic oval! Use `createSharedWebGL2CardEngine` on parent cards (zero CSS `backdrop-filter` → zero Backdrop Root!) and place the Tabs lens cleanly with `pointer-events: none` / live refraction over tab labels!
+3. **NEVER leave a dark CSS `border`/`outline` or non-premultiplied black edge on WebGL2 `Switch` tracks**: Output strictly premultiplied `vec4(rgb * a, a)` over `gl.clearColor(0, 0, 0, 0)`, keep the host `<canvas>` borderless, and apply contrast hairlines ONLY when `clear > 0`.
+4. **NEVER fake `ActionButton` / `BUD` droplet adhesion with separated CSS buttons**: Fuse droplets via WebGL2 SDF `melt(d1, d2, k)` or `ensureGooeyAdhesionFilter()` on the shapes layer (keeping text crisp in a separate unblurred layer!).
+5. **NEVER put a cursor-following radial flashlight / press-spotlight halo on cards or behind slider tracks**: Looks like dated reveal-glow, NOT Apple Liquid Glass (`GlassCard` keeps pure studio dual-lobe Fresnel rim + `MIRROR` only!).
+6. **NEVER bury cards under `>26%` white `.lg-l0-card` boxes or pale washed-out demo backdrops**: Give cards high-chroma backdrop light to refract & mirror, and keep `L0` boxes breathable.
+7. **NEVER composite a sharp `bevelMask` layer over a blurry interior (`operator="over"`)**: Creates visible inner frame layering (`分层感`) and cuts scroll FPS 3× (`17 fps` vs `55–277 fps`).
+8. **NEVER call `ctx.getImageData()` on scroll**: Cache `160×100` once via `createBackdropLumaCache()`.
+9. **NEVER put CSS `blur()` after `url(#...)` or `webkitBackdropFilter` after `backdropFilter` in JS**: Both silently break SVG refraction in Chromium.
+10. **NEVER exceed `2 * disp * maxDispPx <= 1.4px` on SVG dispersion** (and remember `scale = 2 * maxDispPx`!): Wider spread tears thin UI typography into 3 stacked yellow/magenta/cyan ghost layers.
+11. **ALWAYS use `filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse"` with explicit pixel `width`/`height` on `<filter>` and `<feImage>`** (never `display: none` on `<svg>`), and NEVER put `overflow: hidden` on `.lg-surface` / `.lg-gl-card` itself.
+12. **Fill-Bar Wrapping Rule**: Thin `6px` `Slider` fill ends at `thumbCenterX`; **full-height `Slide to Confirm` fill MUST wrap completely around the right side of the thumb (`width = thumbRightX + pad`)** so it never slices the thumb into half-blue/half-grey, and mask hint text starting at `thumbRightX + 4px`!

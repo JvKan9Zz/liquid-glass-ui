@@ -114,6 +114,7 @@ export const QUICK_TEMPO = {
 - **Tabs**:
   - Keep the resting active indicator as a lightweight flat pill (zero GPU/SVG cost at idle!).
   - On tab change or pointer hold (`HOLD = 100 ms` grace before budding on an unselected tab), swap to the refractive crystal lens (`TRAVEL_W = +12%`, `TRAVEL_H = +35%`, `slide = 14/0.75`, `drag = 40/0.999`) whenever `|pos - target| > 6%` of tab width or pointer is held; fire a quick landing luminance flash (`GLOW_BRIEF`: `hold 50ms`, `rise 90`, `fade 11`) when settled, then return to the flat resting pill!
+  - **Anti-Dark-Grey-Lens Rule (Chromium Nested `backdrop-filter` Trap!)**: NEVER nest an SVG `backdrop-filter` Tabs lens inside a parent card that also has CSS `backdrop-filter` (the ancestor Backdrop Root turns the child lens into an opaque dark-grey metallic pill!). Use WebGL2 cards (zero parent Backdrop Root!) and render the travelling Tabs lens on top of the tab labels (`pointer-events: none`) with clear `rgba(255,255,255,0.04)` fill so it genuinely magnifies & refracts the underlying tab labels!
 
 ### 2.4 Button (`PULL` Elastic Drag, `COHESION` Fusion, `LIGHT`/`GLOW` & `GlassSwap`)
 - **Hover & Press**: `HOVER_SCALE = 1.04` driven by out-of-phase `hoverX (17/0.42)` & `hoverY (12/0.34)` (subtle organic droplet wobble), `PRESS_SCALE = 1.08` (`16/0.6`).
@@ -130,6 +131,7 @@ export const QUICK_TEMPO = {
   1. Parent body recoils briefly (`budBody 9/0.6`) for `wait = 0.117 s` before droplet 1 exits (`budOut 10.8/0.75`).
   2. Droplets $2 \dots n$ follow `lead = 0.05 s` later at `stagger = 0.02 s` intervals, spawning halfway (`from = 0.5`) at `seed = 0.35` scale, reaching `1.0` by `grown = 0.55` (`+0.05` per child) with `overshoot = 0.06` and SDF meniscus bridge `softness = 0.26 * restHeight`.
   3. Closing snaps all children back cleanly on critically damped `budIn (31.46/1.0)`.
+- **Mandatory Liquid Adhesion Implementation**: NEVER render `Action Button` or `BUD` as disconnected plain CSS buttons separated by empty air! Physically fuse parent & droplet shapes using WebGL2 SDF `melt(d1, d2, k)` OR `ensureGooeyAdhesionFilter()` ([web-html-css.md §2.3](./web-html-css.md)) on the background shape layer (keeping crisp unblurred icons/text in a sibling overlay layer!).
 
 ---
 
@@ -172,6 +174,9 @@ All floating overlays use **locked readability optics** (`50–60%` tint + blur 
 ## 4. Specialized Showcase Controls (Optional — Do Not Force Onto Routine Workbench Views)
 
 - **Slide to Confirm**: States `idle → pending → success`. Release confirms at `>= 0.90` (or instant at `1.0` while held; flick `>= 0.60 px/ms` past `0.50`; Space/Enter holds over `0.90s`). Drag uses `40/0.999`, early-release snaps back on `14/0.75`; thumb swells `+12%` and velocity-stretches (`+20% W / -12% H`) while a lagged fill tail (`17/0.8`) pinches into a liquid neck and the track membrane subtly bulges (`0.043 * h` on `24/0.32`). On confirm, track collapses (`13.4/1.0`) into a circular spinner → checkmark pop (`GLOW_BRIEF`).
-  - **Concentric Fill-Bar & Hint-Mask Geometry Rule (Zero Weird Misalignment!)**: The colored fill bar MUST sit strictly concentric inside the track capsule (`top: 0; bottom: 0; left: 0; border-radius: 999px;`, clipped by the track's `overflow: hidden`) with `width = thumbCenterX + thumbHeight / 2` (or inset symmetrically by the exact same `pad` as the thumb so its right semicircle stays concentric with the thumb — NEVER poking awkwardly above/below or past the thumb's right edge!). Mask or fade the track hint label (`clip-path: inset(0 0 0 ${thumbCenterX}px)` or linear gradient mask) as the thumb passes over it so dark text NEVER ghosts muddily behind the clear refractive arrow thumb!
+  - **Full-Wrap Concentric Fill-Bar & Hint-Mask Geometry Rule (Different From Thin `6px` Sliders!)**:
+    - On a **thin `6px` `Slider`**, the fill ends at `thumbCenterX` so the magnifying lens refracts the blue|grey seam cleanly.
+    - On a **full-height `Slide to Confirm` capsule**, the blue fill bar MUST sit strictly concentric inside the track (`top: 0; bottom: 0; left: 0; border-radius: 999px;`, clipped by track `overflow: hidden`) AND **wrap completely around the right side of the thumb (`width = thumbRightX + pad`, i.e., `thumbLeft + thumbWidth + pad`)** — NEVER stop at `thumbCenterX` (which slices the transparent thumb awkwardly in half into blue-left / grey-right!).
+    - Mask or fade the track hint label starting strictly at **`thumbRightX + 4px`** (`clip-path: inset(0 0 0 ${thumbRightX + 4}px)` or smooth linear gradient mask) so zero characters get half-sliced or ghosted behind the arrow thumb!
 - **Date Reel (3D Drum Inertia)**: Cylinder `row = 36px`, `20°` per row (`radius = 3.36` rows, `perspective = 4` radii, `cos^1.5` depth fade, `5` rows each side). Drag `42px/row`, momentum flick decays as `exp(-3 * t)`, settles on `17.5/1.04`, bounds use `rubberBand(limit = 3, resistance = 0.5)`, mouse wheel `60px/row` (`52.5/1.18`).
 - **Sweep (Theme / Hero View-Transition Wave)**: Pairs the Web View Transitions API with a radial/directional cosine distortion wave (`exp(-d^2 * 28)`) and subtle page lean (`~1.2–1.7s`, abort immediately on user input). **Reserve strictly for marketing demos or explicit theme switches — NEVER put distortion waves on routine tab navigation in engineering tools!**

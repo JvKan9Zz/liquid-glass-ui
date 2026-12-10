@@ -3,7 +3,7 @@
 [中文](./README.md) | [English](./README.en.md)
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-liquid--glass--ui-2563eb?style=flat-square)](./SKILL.md)
-[![Version](https://img.shields.io/badge/Version-v1.3.0-0ea5e9?style=flat-square)](./SKILL.md)
+[![Version](https://img.shields.io/badge/Version-v1.3.1-0ea5e9?style=flat-square)](./SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a?style=flat-square)](./LICENSE)
 [![Languages](https://img.shields.io/badge/Languages-Rust%20%7C%20C%2B%2B%20%7C%20Python%20%7C%20Java%20%7C%20C%23%20%7C%20Flutter%20%7C%20Web-0284c7?style=flat-square)](#multi-language--cross-platform-support-matrix)
 
@@ -18,10 +18,10 @@ Instead of generating flat `backdrop-filter: blur()` frosted boxes, agents equip
 1. **True Optical Edge Refraction, Sub-Stroke Dispersion & Living Rim Optics**
    - **Native GPU / Cross-Language Shaders (`GLSL 330 / ES 300 / SkSL / WGSL / HLSL / Impeller`)**: Inline Z-order VRAM capture, 640px-capped Dual-Kawase blur pyramid, pre-SDF fast path skipping ~85% flat interior pixels, and zero-mean chromatic dispersion carry.
    - **Living Glass Optics (New in `v1.1.0`)**: Zero-extra-FBO **`MIRROR` colored neighbor rim reflections** reusing the already-captured outer `blurred` halo, **`cursorLight` & `GLOW`** hover/press highlights (`0%` idle redraws), luminous milk-glass frosted saturation curve, and optional **`COHESION` SDF meniscus fusion** for adjacent grouped toolbar buttons (`<= 6px` gap).
-   - **Web / HTML / CSS (`v1.3.0` Flagship-by-Default — Benchmarked `277 fps` Scroll, `0.0%` Idle)**:
-     - **Drop-in, zero-dependency Shared WebGL2 Flagship Engine by default** (`createSharedWebGL2CardEngine` with hardware mipmap continuous center-to-edge blur, `0%` layering, `MIRROR` colored rim bounce, `1.48×` luminous milk-glass + 1-line `mountWebGL2Control` 3D crystal `Switch`/`Checkbox` droplets across **Chrome, Edge, Safari, and Firefox**);
-     - Paired with Chromium Single-Stream SVG (`σ=4.2` overlays + `mountMicroLens`) for floating menus/dialogs over live HTML text;
-     - Enforced by **7 top-level Hard Anti-Patterns** in `SKILL.md` (zero fake CSS `blur(1.6px)` switches, zero cursor-following flashlight blobs on cards/sliders, zero thick milky `L0` walls, concentric slider fill + masked hint text) + a mandatory pre-delivery code audit gate so even a 1-sentence prompt yields flagship results.
+   - **Web / HTML / CSS (`v1.3.1` Flagship-by-Default — Benchmarked `277 fps` Scroll, `0.0%` Idle)**:
+     - **Drop-in, zero-dependency Shared WebGL2 Flagship Engine by default** (`createSharedWebGL2CardEngine().mountCard(el)` across Cards, Panels, Buttons, Docks, Accordions, Toasts, & Tabs lenses with hardware mipmap continuous blur, `0%` layering, zero nested-`backdrop-filter` grey-blob trap, `MIRROR` colored rim bounce, `1.48×` luminous milk-glass; 1-line `mountWebGL2Control` zero-dark-rim 3D crystal `Switch`/`Checkbox` droplets; and `ensureGooeyAdhesionFilter()` / SDF `melt()` liquid adhesion for `ActionButton`/`BUD` across **Chrome, Edge, Safari, and Firefox**);
+     - Paired with Chromium Single-Stream SVG (`σ=4.2` overlays + `mountMicroLens`) for floating menus/dialogs over live HTML text (never nesting `backdrop-filter` inside `backdrop-filter` cards);
+     - Enforced by **7 top-level Hard Anti-Patterns** in `SKILL.md` (zero fake CSS `blur(1.6px)` controls, zero nested-`backdrop-filter` dark-grey Tabs lenses or Switch dark track borders, zero cursor-following flashlight blobs on cards/sliders, zero thick milky `L0` walls, and full-wrap `Slide to Confirm` fill bar `width = thumbRightX + pad` + `thumbRightX + 4px` hint mask) + a mandatory pre-delivery code audit gate so even a 1-sentence prompt yields flagship results.
 2. **Multi-Language Support Out of the Box (New [`cross-language-bindings.md`](./references/cross-language-bindings.md))**
    - Covers **Python (`PySide6`/`PyQt6`/`moderngl`), C++ (`Dear ImGui`/`Qt 6`/`SDL`/`Skia`), Java & Kotlin (`Compose Skiko`/`LWJGL`/`JavaFX`/`Swing`), C# (`Avalonia`/`SkiaSharp`/`WinUI 3`), Flutter (`Impeller ImageFilter.shader`), Rust (`Slint`/`FemtoVG`/`wgpu`), macOS native `NSGlassEffectView`, and Web**, with zero-dependency Python / C++17 / Java / JS implementations of `FluidAxis` and `16×10` linear-sRGB adaptive ink detection.
 3. **Continuous `0% → 100%` Optical Curve & Decoupled Surface/Ink Polarity**
