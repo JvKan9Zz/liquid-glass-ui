@@ -3,7 +3,7 @@
 [中文](./README.md) | [English](./README.en.md)
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-liquid--glass--ui-2563eb?style=flat-square)](./SKILL.md)
-[![Version](https://img.shields.io/badge/Version-v1.1.0-0ea5e9?style=flat-square)](./SKILL.md)
+[![Version](https://img.shields.io/badge/Version-v1.2.0-0ea5e9?style=flat-square)](./SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a?style=flat-square)](./LICENSE)
 [![Languages](https://img.shields.io/badge/Languages-Rust%20%7C%20C%2B%2B%20%7C%20Python%20%7C%20Java%20%7C%20C%23%20%7C%20Flutter%20%7C%20Web-0284c7?style=flat-square)](#multi-language--cross-platform-support-matrix)
 
@@ -25,8 +25,9 @@ Instead of generating flat `backdrop-filter: blur()` frosted boxes, agents equip
    - Crystal clear at `0%`, smooth frost ramp `0% → 72%`, luminous frosted vibrancy at `100%`, dark-mode gamma compensation, fixed `50%` overlay readability guardrail, and per-region linear-sRGB ($Y = c^{2.2}$) ink polarity backed by zero-stall `160×100` cached sampling.
 4. **Default 5-Tier Multi-Layer Shadow Hierarchy (`L0–L4`) + `8/12/16px` Layout Grammar**
    - **Contact AO + Negative-Spread Directional Key + Long-Tail Atmospheric Ambient** in cool slate-indigo / obsidian-navy hues—keeping `12px` card gutters spotless across both GPU analytical Gaussian-CDF shaders and CSS/toolkit tokens.
-5. **iOS 26/27 Elastic Physics + 15 Pitfalls & 11-Point Mandatory QA Checklist**
-   - Outward elastic press swell, `FluidAxis` jelly capsules, damped button `PULL`, spring popover `MORPH` (at Frame 1 `opacity = 1.0`), auto-halting to **0.0% idle CPU/GPU**.
+5. **Complete Liquid Component Choreography & Analytical Springs (New in `v1.2.0`: [`component-choreography.md`](./references/component-choreography.md))**
+   - Exact closed-form `stepSpring(ω, ζ)` + `rubberBand` solver, full `SPRINGS` preset catalog, and `QUICK` tempo tuned for responsive workbenches;
+   - Complete state machines & timings for **`Checkbox`** (1.2× overhanging clear cap + spring-drawn tick), **`Switch`** (opaque resting pill → 1.55× clear refractive lens while held OR travelling + flick velocity snap), **`Slider` / `Tabs`** (resting flat → travelling crystal lens + `GLOW_BRIEF`), **`Button`** (`PULL` + `COHESION` + `GlassSwap`), **`Action Button`** (`BUD` staggered droplet budding), **`Menu` / `Dropdown` / `Popover`** (asymmetrical liquid pour / `GOOEY` neck detach / multi-spring `MORPH`), **`Dialog`** (centered spring scale + focus trap + `Cmd+.` + Frame-1 `opacity=1` GPU rule), **`Toast` / `Accordion` / `Slide to Confirm` / `Date Reel` / `Sweep`** — all halting at **0.0% idle CPU/GPU**.
 
 ---
 
@@ -95,7 +96,8 @@ git clone https://github.com/JvKan9Zz/liquid-glass-ui.git ~/.claude/skills/liqui
 | [`references/optical-shader-glsl.md`](./references/optical-shader-glsl.md) | Production GLSL 330 / ES 300 pipeline: Dual-Kawase blur, ~85% flat fast path, Snell refraction, **`MIRROR` rim reflections, `cursorLight`/`GLOW`, and `COHESION` fusion** |
 | [`references/web-html-css.md`](./references/web-html-css.md) | Complete Web toolkit: theme/ink tokens, **zero-seam 60fps single-stream SVG engine (`<= 1.5px` sub-stroke dispersion)**, `160×100` cached ink sampler, and **Shared-WebGL2 architecture** |
 | [`references/multi-layer-shadows.md`](./references/multi-layer-shadows.md) | Analytical 3-layer Gaussian-CDF shadow math, premultiplied composition, small-widget scaling, and drop-in CSS/toolkit tokens |
-| [`references/interaction-and-adaptive-ink.md`](./references/interaction-and-adaptive-ink.md) | iOS 26/27 press morph, `FluidAxis` jelly capsules, **button `PULL`, popover `MORPH`, `8/12/16px` layout rhythm**, and adaptive ink |
+| [`references/component-choreography.md`](./references/component-choreography.md) | **Component Choreography & Analytical Springs (New in `v1.2.0`)**: exact `stepSpring(ω, ζ)`, `QUICK` tempo, and full state machines for `Checkbox`, `Switch`, `Slider`, `Tabs`, `Button`, `Action Button (BUD)`, `Menu`, `Dropdown (GOOEY)`, `Popover (MORPH)`, `Dialog`, `Toast`, `Accordion`, `Slide to Confirm`, `Date Reel`, & `Sweep` |
+| [`references/interaction-and-adaptive-ink.md`](./references/interaction-and-adaptive-ink.md) | iOS 26/27 press morph, `FluidAxis` jelly capsules, `8/12/16px` layout rhythm, and linear-sRGB adaptive ink |
 | [`references/pitfalls-and-qa-checklist.md`](./references/pitfalls-and-qa-checklist.md) | 15 production regression pitfalls + mandatory 11-point visual, refraction, and performance QA checklist |
 
 ---

@@ -219,9 +219,25 @@ Distilled from production desktop tuning and open-source WebGL2 Liquid Glass stu
      }
      ```
 2. **Cursor-Reactive Rim Highlight (`cursorLight`) & Press Internal Caustic Glow (`GLOW`)**:
-   - Pass `uniform vec2 pointer_local; uniform float hover_light; uniform float press_glow;` (only active while hovering/decaying; **0.0% idle redraws when resting**):
-     - Subtle cursor lean shifts `L1` toward `normalize(pointer_local - p)` when `hover_light > 0.001` (`strength ~ 0.16–0.30`, soft radius `48–120px`), making the 1px Fresnel rim glide alive with mouse movement.
-     - Press bloom adds a soft radial caustic at `pointer_local` (`rise 0.24s`, exponential `fade 0.42s`) that melts smoothly back to `0.0`.
+   - Pass `uniform vec2 pointer_local;` (logical px relative to widget center), `uniform float hover_light;` (`0..1`), `uniform float press_glow;` (`0..1`, driven by fast exponential rise `60/s` → `0.2s` hold → decay `5.5/s` on click/select, or `0.05s` hold / `11/s` decay for `GLOW_BRIEF`), and `uniform float glow_radius;` (`clamp(max(surface_size.x, surface_size.y) * 0.9, 36.0, 180.0)`). **Halts completely at rest (`0.0%` idle redraws!)**:
+     ```glsl
+     // Cursor-lean studio specular along the 1px Fresnel rim (runs ONLY in ~15% bevel pixels!)
+     if (hover_light > 0.001) {
+         vec2 to_ptr = pointer_local - p;
+         float ptr_dist = length(to_ptr);
+         vec2 L_ptr = to_ptr / max(ptr_dist, 1.0);
+         float ptr_falloff = exp(-(ptr_dist * ptr_dist) / max(glow_radius * glow_radius * 0.45, 1.0));
+         float ptr_rim = razor_rim * pow(max(dot(grad, L_ptr), 0.0), 1.4) * ptr_falloff;
+         color += spec_tint * (ptr_rim * mix(0.30, 0.16, dark) * hover_light * settle_att);
+     }
+     // Press / selection internal caustic luminance lift: L^(1 / (1 + amount)) around click point
+     if (press_glow > 0.001) {
+         float g_dist = length(p - pointer_local);
+         float g_env = exp(-(g_dist * g_dist) / max(glow_radius * glow_radius, 1.0)) * press_glow;
+         float lift = g_env * mix(0.55, 0.42, dark);
+         color = mix(color, pow(max(color, vec3(0.001)), vec3(1.0 / (1.0 + lift * 2.2))) + spec_tint * (lift * 0.18), g_env);
+     }
+     ```
 3. **Luminous Frosted Saturation Curve (Milk-Glass Vibrancy)**:
    - On Light-mode frosted cards (`30%–85%` opacity), lifting backdrop saturation slightly (`mix(1.14, 1.32, smoothstep(0.15, 0.75, amount))`) keeps underlying colors glowing warmly through the frosted veil instead of washing out grey—while keeping Dark mode protected by `protectExtremeGlare`.
 4. **Optional Adjacent-Button SDF Cohesion (`COHESION`, `melt(a, b, k)`)**:

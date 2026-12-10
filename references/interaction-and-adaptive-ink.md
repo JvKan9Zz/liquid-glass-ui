@@ -31,6 +31,7 @@ For horizontal segmented tabs and vertical navigation rails:
 - **Layout Spacing Grammar & Suitability**:
   - Standard rhythm: **`8px`** between sibling controls, **`12px`** between rows and adjacent `L1` panels (calibrated directly to our negative-spread `L1` shadows!), **`16px`** inner panel padding. Place glass buttons closer than `6px` **only** when intentional SDF `COHESION` fusion is enabled.
   - **Use glass for**: floating shells, toolbars, media/status widgets, popovers, dialogs, sliders, and capsules over color, imagery, gradients, or scrolling content. **Avoid heavy clear-glass refraction on**: dense multi-column data entry forms over flat solid grey backgrounds (nothing to refract, hurts form scanability — use `L0` inset cards instead).
+  - For complete analytical `stepSpring(ω, ζ)`, `rubberBand`, `QUICK` tempo, and exact state machines for **Checkbox, Switch, Tabs, Button `PULL`/`COHESION`, Action Button `BUD`, Menu, Dropdown `GOOEY`, Popover `MORPH`, Dialog, Toast, Accordion, Slide to Confirm, Date Reel, and Sweep**, load [component-choreography.md](./component-choreography.md).
 
 ---
 

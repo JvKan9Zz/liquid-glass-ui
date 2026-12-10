@@ -3,7 +3,7 @@
 [中文](./README.md) | [English](./README.en.md)
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-liquid--glass--ui-2563eb?style=flat-square)](./SKILL.md)
-[![Version](https://img.shields.io/badge/Version-v1.1.0-0ea5e9?style=flat-square)](./SKILL.md)
+[![Version](https://img.shields.io/badge/Version-v1.2.0-0ea5e9?style=flat-square)](./SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a?style=flat-square)](./LICENSE)
 [![Languages](https://img.shields.io/badge/Languages-Rust%20%7C%20C%2B%2B%20%7C%20Python%20%7C%20Java%20%7C%20C%23%20%7C%20Flutter%20%7C%20Web-0284c7?style=flat-square)](#多语言与跨平台支持矩阵)
 
@@ -25,8 +25,9 @@
    - `0%` 晶透无白雾、`0% → 72%` 平滑磨砂、`100%` 发光彩霜；深色模式中段自动补偿感知伽马，二级弹窗/菜单/吐司锁定 50% 可读护栏；主题底色与按区域独立计算的线性亮度字色（$Y = c^{2.2}$）彻底分离，滚动全程零 GPU 回读卡顿。
 4. **默认 `L0–L4` 五级三光路多层阴影体系 + `8/12/16px` 间距语法**
    - **Contact AO + 负扩散 Directional Key + 长尾 Atmospheric Ambient**，冷调石板靛蓝 / 黑曜石藏青影色，精准配合 `12px` 卡片缝隙清爽无脏溢。
-5. **iOS 26/27 弹性交互物理 + 15 条避坑 / 11 项强制 QA 清单**
-   - 按压外扩缩放 + 晶透变形、`FluidAxis` 双端点果冻胶囊、按住微拖拽阻尼跟随（`PULL`）、弹层首帧无黑闪弹簧缩放（`MORPH`），静止自动休眠至 **0.0% 空闲 CPU/GPU**。
+5. **全套液态组件交互状态机与解析式阻尼弹簧（`v1.2.0` 新增 [`component-choreography.md`](./references/component-choreography.md)）**
+   - 内置精确闭式解析阻尼弹簧求解器 `stepSpring(ω, ζ)` 与 `rubberBand`、全套组件 `SPRINGS` 预设与工程工作台推荐的 `QUICK` 快节拍；
+   - 完整覆盖 **`Checkbox`**（1.2× 外延清透玻璃帽 + 弹簧同步勾线）、**`Switch`**（按住/滑动期间自动 1.55× 晶透透镜化 + 轻甩惯性判定）、**`Slider` / `Tabs`**（静止零开销平面胶囊 → 移动态清透透镜 + 落位微闪）、**`Button`**（`PULL` 阻尼拉拽 + `COHESION` 融滴导光）、**`Action Button`**（`BUD` 多水滴错峰萌芽）、**`Menu` / `Dropdown` / `Popover`**（不对称液态倾倒 / `GOOEY` 液颈拉断 / 多弹簧 `MORPH`）、**`Dialog`**（居中 0.92→1.0 弹簧弹出 + 焦点陷阱 + `Cmd+.` / 首帧防黑闪）、**`Toast` / `Accordion` / `Slide to Confirm` / `Date Reel` / `Sweep`**，所有动画静止自动归零至 **0.0% 空闲 CPU/GPU**。
 
 ---
 
@@ -100,7 +101,8 @@ git clone https://github.com/JvKan9Zz/liquid-glass-ui.git ~/.claude/skills/liqui
 | [`references/optical-shader-glsl.md`](./references/optical-shader-glsl.md) | 生产级 GLSL 330 / ES 300 光学管线：Dual-Kawase 模糊、85% 内区早退、Snell 折射、**`MIRROR` 彩边倒影、`cursorLight`/`GLOW`、`COHESION` 液滴融合** |
 | [`references/web-html-css.md`](./references/web-html-css.md) | Web 全套代码：深浅主题 × 独立字色变量、**零分层 60fps 单流 SVG 引擎（$\le 1.5\text{px}$ 亚笔画微色散）**、`160×100` 缓存字色检测与 **跨浏览器共享 WebGL2 架构** |
 | [`references/multi-layer-shadows.md`](./references/multi-layer-shadows.md) | 三光路解析式高斯 CDF 多层阴影数学、精确预乘合成、小控件尺寸保护与纯 CSS `L0–L4` 变量 |
-| [`references/interaction-and-adaptive-ink.md`](./references/interaction-and-adaptive-ink.md) | iOS 26/27 弹性按压、`FluidAxis` 果冻胶囊、**按钮 `PULL` 拉拽 / 弹层 `MORPH` / `8/12/16px` 布局节奏** 与线性亮度自适应字色 |
+| [`references/component-choreography.md`](./references/component-choreography.md) | **全套组件交互与动效规范（`v1.2.0` 新增）**：解析式 `stepSpring(ω, ζ)`、`QUICK` 节拍，以及 `Checkbox` / `Switch` / `Slider` / `Tabs` / `Button` / `Action Button (BUD)` / `Menu` / `Dropdown (GOOEY)` / `Popover (MORPH)` / `Dialog` / `Toast` / `Accordion` / `Slide to Confirm` / `Date Reel` / `Sweep` 完整状态机 |
+| [`references/interaction-and-adaptive-ink.md`](./references/interaction-and-adaptive-ink.md) | iOS 26/27 弹性按压、`FluidAxis` 果冻胶囊、`8/12/16px` 布局节奏与线性亮度自适应字色 |
 | [`references/pitfalls-and-qa-checklist.md`](./references/pitfalls-and-qa-checklist.md) | 15 条生产实战深坑复盘 + 11 项强制视觉/折射/性能 QA 验收清单 |
 
 ---

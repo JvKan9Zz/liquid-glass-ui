@@ -9,8 +9,10 @@ description: >-
   (HTML/CSS/SVG/WebGL2/React/Vue/Electron). Use whenever the user asks to build
   or polish Liquid Glass panels, Snell edge refraction, chromatic dispersion,
   neighbor rim mirroring, cursor-reactive rim glow, iOS 26/27 elastic jelly
-  pills/sliders, multi-layer card shadows (L0-L4 elevation hierarchy), adaptive
-  light/dark ink over wallpapers or video, or iGPU-friendly glass optimization.
+  pills/sliders, liquid Checkbox/Switch/Menu/Dropdown/Popover/Dialog/ActionButton
+  choreography & damped spring physics, multi-layer card shadows (L0-L4 elevation
+  hierarchy), adaptive light/dark ink over wallpapers or video, or iGPU-friendly
+  glass optimization.
 ---
 
 # Liquid Glass UI & Multi-Layer Elevation Shadow System
@@ -80,8 +82,8 @@ Follow this exact sequence when building or upgrading a UI to this system:
 2. **Implement the Glass + 3-Layer Shadow Pass**:
    - **GPU apps (Rust/C++/Python/Java/C#/Flutter)**: Integrate `BLUR_FRAG`, `GLASS_V2_FRAG` (+ optional `MIRROR`/`cursorLight`), and 3-layer Gaussian-CDF shadows from [optical-shader-glsl.md](./references/optical-shader-glsl.md), [multi-layer-shadows.md](./references/multi-layer-shadows.md), and [cross-language-bindings.md](./references/cross-language-bindings.md). Cap backdrop capture padding to `<= 28px` (never expand capture/blur FBO to `56px` modal `shadow_pad`!).
    - **Web/HTML/CSS apps**: Wire the CSS tokens, 1.25px Fresnel rim, inner grazing caustic, and **Single-Stream Zero-Seam Snell Refraction + Sub-Stroke Dispersion SVG engine (`mountLiquidGlassAll`)** (or Single Shared WebGL2 engine for full Safari/Firefox float optics) from [web-html-css.md](./references/web-html-css.md).
-3. **Wire Interactive Physics & Adaptive Ink**:
-   - Add outward elastic press swell (`1.045–1.06`) + `clarity_morph → 1.0`, damped pointer `PULL`, spring popover `MORPH` (at Frame 1 `opacity = 1.0`), and `FluidAxis` two-endpoint jelly capsules ([interaction-and-adaptive-ink.md](./references/interaction-and-adaptive-ink.md)).
+3. **Wire Interactive Physics, Component Choreography & Adaptive Ink**:
+   - Use exact analytical damped springs (`stepSpring` + `SPRINGS` presets; default to `QUICK` tempo on desktop workbenches) for Checkbox clear-cap + dash-draw, Switch `1.55×` travelling clear lens, Slider/Tabs `GlassLens`, Button `PULL`/`COHESION`/`GLOW`, Action Button `BUD`, Menu asymmetrical liquid pour, Dropdown `GOOEY`, Popover `MORPH`, and centered Dialog spring scale (Frame 1 `opacity = 1.0` on GPU glass!) ([component-choreography.md](./references/component-choreography.md) + [interaction-and-adaptive-ink.md](./references/interaction-and-adaptive-ink.md)).
    - Wire per-region adaptive ink polarity (deterministic on explicit changes; EMA + hysteresis on live video; cached `160×100` RAM buffer on Web/2D toolkits — NEVER per-scroll GPU readback!).
 4. **Harden Fallbacks & iGPU Performance**:
    - Keep the pre-SDF flat interior fast path (~85% of pixels), `640px` Dual-Kawase downsample cap, persistent backdrop caches, immediate overlay cache reclaim, `0.0%` idle timer/rAF shutdown, and WCAG AAA fallback (`fallback_mode` / `prefers-reduced-transparency`).
@@ -96,5 +98,6 @@ Follow this exact sequence when building or upgrading a UI to this system:
 - **Multi-Language Bindings (Python, C++, Java/Kotlin, C#, Flutter)**: [references/cross-language-bindings.md](./references/cross-language-bindings.md)
 - **Web / HTML / CSS, Zero-Seam 60fps SVG Refraction & Shared-WebGL2 Guide**: [references/web-html-css.md](./references/web-html-css.md)
 - **3-Layer Shadow Math, Elevation Curves & Drop-In Tokens**: [references/multi-layer-shadows.md](./references/multi-layer-shadows.md)
-- **Jelly Capsule Physics, Button `PULL`, Popover `MORPH` & Adaptive Ink**: [references/interaction-and-adaptive-ink.md](./references/interaction-and-adaptive-ink.md)
+- **Component Choreography & Analytical Springs (`Checkbox`, `Switch`, `Menu`, `Dropdown`, `Popover`, `Dialog`, `ActionButton`, `Tabs`, `Toast`, `Accordion`, `SlideToConfirm`)**: [references/component-choreography.md](./references/component-choreography.md)
+- **Jelly Capsule Physics (`FluidAxis`), Press Morph & Adaptive Ink**: [references/interaction-and-adaptive-ink.md](./references/interaction-and-adaptive-ink.md)
 - **15 Hard-Won Pitfalls & 11-Point Visual QA Checklist**: [references/pitfalls-and-qa-checklist.md](./references/pitfalls-and-qa-checklist.md)
