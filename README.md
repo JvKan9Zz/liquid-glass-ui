@@ -3,7 +3,7 @@
 [中文](./README.md) | [English](./README.en.md)
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-liquid--glass--ui-2563eb?style=flat-square)](./SKILL.md)
-[![Version](https://img.shields.io/badge/Version-v1.2.0-0ea5e9?style=flat-square)](./SKILL.md)
+[![Version](https://img.shields.io/badge/Version-v1.2.1-0ea5e9?style=flat-square)](./SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a?style=flat-square)](./LICENSE)
 [![Languages](https://img.shields.io/badge/Languages-Rust%20%7C%20C%2B%2B%20%7C%20Python%20%7C%20Java%20%7C%20C%23%20%7C%20Flutter%20%7C%20Web-0284c7?style=flat-square)](#多语言与跨平台支持矩阵)
 
@@ -18,7 +18,7 @@
 1. **拒绝平面毛玻璃：真 3D Snell 边缘折射 + 亚笔画级棱镜色散**
    - **原生 GPU / 跨语言着色器（GLSL 330 / ES 300 / SkSL / WGSL / HLSL / Impeller）**：Z 序就地帧缓冲捕获 + Dual-Kawase 640px 封顶模糊金字塔 + 85% 平坦内区预 SDF 极速早退 + 零均值色散穿透。
    - **活体玻璃边缘光学（`v1.1.0` 新增）**：复用外围已捕获的 `blurred` 显存带实现零额外 FBO 的 **`MIRROR` 邻近元素彩光倒影**、鼠标悬停偏转高光（**`cursorLight`**）与点击内焦散光晕（**`GLOW`**）、浅色柔光彩霜高饱和曲线、以及相邻工具栏胶囊 **`COHESION` SDF 液滴融合桥接**。
-   - **Web / HTML / CSS（Chromium 实机验证）**：**零分层单流 $C^2$ 连续 SVG `<filter>` 光学引擎**（单次前置模糊 → `256px` 法线图 → 3D Snell 弯曲 + $\le 1.5\text{px}$ 亚笔画微色散防三层重影 → `IntersectionObserver` 视口裁剪，16 卡实测 `55–60 fps`），并附带跨 Safari/Firefox 全浏览器的 **单共享 WebGL2 上下文** 升级架构说明。
+   - **Web / HTML / CSS（Chromium 实机验证）**：提供双路线——① **旗舰全浏览器 WebGL2 GLSL ES 3.00**（内置实机校验的 3D 水滴控件穹顶着色器，跨 Chrome/Safari/Firefox 实现 32-bit 浮点折射、顶光、内阴影、暖焦散与大卡片 `MIRROR`）；② **零 WebGL 轻量化 Chromium 单流 SVG**（`mountLiquidGlassAll` 发光彩霜大卡 + `σ=4.2` 弹层 + **`mountMicroLens` 穹顶微透镜专供 `Switch`/`Checkbox`/`Slider`/`Tabs`**，彻底告别小控件纯 CSS `blur(1.6px)` 假透明）。
 2. **多语言开箱即用（`v1.1.0` 新增 [`cross-language-bindings.md`](./references/cross-language-bindings.md)）**
    - 覆盖 **Python（PySide6/PyQt6/`moderngl`）、C++（Dear ImGui / Qt 6 / SDL / Skia）、Java & Kotlin（Compose Skiko / LWJGL / JavaFX / Swing）、C#（Avalonia / SkiaSharp / WinUI 3）、Flutter（Impeller `ImageFilter.shader`）、Rust（Slint / FemtoVG / wgpu）、macOS 原生 `NSGlassEffectView` 与 Web**，内置无第三方依赖的 Python / C++17 / Java / JS `FluidAxis` 物理与 `16×10` 线性亮度字色检测源码。
 3. **连续平滑 `0% → 100%` 光学曲线与主题/字色彻底解耦**

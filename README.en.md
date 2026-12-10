@@ -3,7 +3,7 @@
 [中文](./README.md) | [English](./README.en.md)
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-liquid--glass--ui-2563eb?style=flat-square)](./SKILL.md)
-[![Version](https://img.shields.io/badge/Version-v1.2.0-0ea5e9?style=flat-square)](./SKILL.md)
+[![Version](https://img.shields.io/badge/Version-v1.2.1-0ea5e9?style=flat-square)](./SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a?style=flat-square)](./LICENSE)
 [![Languages](https://img.shields.io/badge/Languages-Rust%20%7C%20C%2B%2B%20%7C%20Python%20%7C%20Java%20%7C%20C%23%20%7C%20Flutter%20%7C%20Web-0284c7?style=flat-square)](#multi-language--cross-platform-support-matrix)
 
@@ -18,7 +18,7 @@ Instead of generating flat `backdrop-filter: blur()` frosted boxes, agents equip
 1. **True Optical Edge Refraction, Sub-Stroke Dispersion & Living Rim Optics**
    - **Native GPU / Cross-Language Shaders (`GLSL 330 / ES 300 / SkSL / WGSL / HLSL / Impeller`)**: Inline Z-order VRAM capture, 640px-capped Dual-Kawase blur pyramid, pre-SDF fast path skipping ~85% flat interior pixels, and zero-mean chromatic dispersion carry.
    - **Living Glass Optics (New in `v1.1.0`)**: Zero-extra-FBO **`MIRROR` colored neighbor rim reflections** reusing the already-captured outer `blurred` halo, **`cursorLight` & `GLOW`** hover/press highlights (`0%` idle redraws), luminous milk-glass frosted saturation curve, and optional **`COHESION` SDF meniscus fusion** for adjacent grouped toolbar buttons (`<= 6px` gap).
-   - **Web / HTML / CSS (Chromium-Verified)**: **Zero-Seam Single-Stream $C^2$-Continuous SVG `<filter>` Engine** (1 pre-blur → `256px` normal map → 3D Snell bend + `<= 1.5px` sub-stroke dispersion preventing 3-layer CMY text tearing → `IntersectionObserver` culling, benchmarked at `55–60 fps` across 16 cards), plus a **Single Shared WebGL2 Context** upgrade guide for full float precision on Safari & Firefox.
+   - **Web / HTML / CSS (Chromium-Verified)**: Dual production paths—① **Flagship Cross-Browser WebGL2 GLSL ES 3.00** (includes a live-verified zero-dependency 3D Control Dome shader for `Switch`/`Checkbox`/`Slider` gemstones + luminous `MIRROR` cards across Chrome, Safari, and Firefox); ② **Zero-WebGL Chromium Single-Stream SVG** (`mountLiquidGlassAll` luminous cards + `σ=4.2` overlays + **mandatory `mountMicroLens()` dome refraction** for `Switch`/`Checkbox`/`Slider`/`Tabs`, never plain CSS `blur(1.6px)`).
 2. **Multi-Language Support Out of the Box (New [`cross-language-bindings.md`](./references/cross-language-bindings.md))**
    - Covers **Python (`PySide6`/`PyQt6`/`moderngl`), C++ (`Dear ImGui`/`Qt 6`/`SDL`/`Skia`), Java & Kotlin (`Compose Skiko`/`LWJGL`/`JavaFX`/`Swing`), C# (`Avalonia`/`SkiaSharp`/`WinUI 3`), Flutter (`Impeller ImageFilter.shader`), Rust (`Slint`/`FemtoVG`/`wgpu`), macOS native `NSGlassEffectView`, and Web**, with zero-dependency Python / C++17 / Java / JS implementations of `FluidAxis` and `16×10` linear-sRGB adaptive ink detection.
 3. **Continuous `0% → 100%` Optical Curve & Decoupled Surface/Ink Polarity**
