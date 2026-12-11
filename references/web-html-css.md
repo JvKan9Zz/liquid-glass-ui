@@ -396,42 +396,54 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
       return (pull + mag) * uRefract;
     }
 
-    // onemorethink.dev frostedRadial: 16-tap golden-angle Gaussian spiral where EVERY tap bends individually
-    // and masks out outside pixels (step(dt, 0.0)) -> ONE unified continuous glass medium, ZERO center-vs-edge seam!
+    // Silky 24-tap golden-angle Gaussian spiral where EVERY tap bends individually,
+    // masks softly (smoothstep(0.8, -1.2, dt) -> zero tap-popping sawtooth!),
+    // matches mipmap LOD to physical tap spacing + bevel stretch (zero discrete multi-exposure ripples!),
+    // and weaves R/G/B corner dispersion natively inside the SAME blur pass (zero sharp ghost edges!).
     vec3 sampleMonolithicGlass(vec2 p, float d, vec2 hs, float r, float blurPx, float magK, float radialAmp, float powerK) {
       vec2 origin = uRect.xy + hs;
+      float rrC = radialRatio(d, hs);
+      float dispAmt = 0.14 * pow(rrC, 2.8) * uRefract;
       if (blurPx < 0.5) {
         vec2 b = radialBend(p, d, hs, magK, radialAmp, powerK);
-        float rr = radialRatio(d, hs);
-        float disp = 0.075 * pow(rr, 3.5) * uRefract;
-        if (disp < 0.002) return sampleScene(origin + p + b, 0.0);
+        if (dispAmt < 0.002) return sampleScene(origin + p + b, 0.0);
         vec3 c;
-        c.r = sampleScene(origin + p + b * (1.0 + disp), 0.0).r;
+        c.r = sampleScene(origin + p + b * (1.0 + dispAmt), 0.0).r;
         c.g = sampleScene(origin + p + b, 0.0).g;
-        c.b = sampleScene(origin + p + b * (1.0 - disp), 0.0).b;
+        c.b = sampleScene(origin + p + b * (1.0 - dispAmt), 0.0).b;
         return c;
       }
-      float lod = clamp(log2(max(1.0, blurPx * 0.34)), 0.0, 3.0);
+      float stretchBoost = 1.0 + 1.35 * pow(rrC, 3.5) * uRefract;
+      float lod = clamp(log2(max(1.0, blurPx * 0.72 * stretchBoost)), 0.0, 3.4);
       vec3 acc = vec3(0.0);
-      float wSum = 0.0;
-      for (int i = 0; i < 16; i++) {
-        float fi = (float(i) + 0.5) / 16.0;
+      vec3 wSum = vec3(0.0);
+      for (int i = 0; i < 24; i++) {
+        float fi = (float(i) + 0.5) / 24.0;
         float ang = float(i) * 2.39996323;
         vec2 t = p + vec2(cos(ang), sin(ang)) * (sqrt(fi) * blurPx);
         float dt = sdRoundBox(t, hs, r);
-        float inside = step(dt, 0.0);
-        float w = exp(-2.1 * fi) * inside;
-        if (w > 0.0001) {
+        float inside = smoothstep(0.8, -1.2, dt);
+        float gw = exp(-2.2 * fi) * inside;
+        if (gw > 0.0001) {
           vec2 bt = radialBend(t, dt, hs, magK, radialAmp, powerK);
-          acc += sampleScene(origin + t + bt, lod) * w;
-          wSum += w;
+          int ch = i - (i / 3) * 3;
+          float shift = (ch == 0) ? dispAmt : ((ch == 2) ? -dispAmt : 0.0);
+          vec3 s = sampleScene(origin + t + bt * (1.0 + shift), lod);
+          if (dispAmt < 0.002) {
+            acc += s * gw;
+            wSum += vec3(gw);
+          } else {
+            vec3 cw = (ch == 0) ? vec3(1.0, 0.35, 0.0) : ((ch == 1) ? vec3(0.35, 1.0, 0.35) : vec3(0.0, 0.35, 1.0));
+            acc += s * (cw * gw);
+            wSum += cw * gw;
+          }
         }
       }
-      if (wSum <= 0.0001) {
+      if (wSum.g <= 0.0001) {
         vec2 b = radialBend(p, d, hs, magK, radialAmp, powerK);
         return sampleScene(origin + p + b, lod);
       }
-      return acc / wSum;
+      return acc / max(wSum, vec3(0.0001));
     }
 
     void main() {
@@ -464,19 +476,6 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
       float magK = mix(0.030, 0.018, isMenu);
 
       vec3 col = sampleMonolithicGlass(p, d, hs, r, blurPx, magK, radialAmp, powerK);
-
-      // Seamless corner & curved-rim prismatic RGB chromatic dispersion at ALL opacities (0% / 26% / 68%):
-      // Delta-injection at the SAME blur LOD guarantees ZERO center-vs-edge seam while lighting up bent corners!
-      float dispAmt = 0.18 * pow(rr, 2.5) * uRefract;
-      if (blurPx >= 0.5 && dispAmt > 0.002) {
-        vec2 bC = radialBend(p, d, hs, magK, radialAmp, powerK);
-        float dLod = clamp(log2(max(1.0, blurPx * 0.34)), 0.0, 2.2);
-        vec3 baseRef = sampleScene(vpPx + bC, dLod);
-        float rDelta = sampleScene(vpPx + bC * (1.0 + dispAmt), dLod).r - baseRef.r;
-        float bDelta = sampleScene(vpPx + bC * (1.0 - dispAmt), dLod).b - baseRef.b;
-        col.r = clamp(col.r + rDelta * 0.95, 0.0, 1.0);
-        col.b = clamp(col.b + bDelta * 0.95, 0.0, 1.0);
-      }
 
       // Menu/Popover mode (onemorethink.dev GlassPopup): blend 14% crisp curved-rim refraction over silky frost
       // so secondary menus flash unmistakable live liquid-glass refraction while staying effortlessly legible!
