@@ -345,14 +345,18 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
     out vec4 fragColor;
 
     uniform sampler2D uBack;
+    uniform sampler2D uDom;  // Optional scrolling HTML content snapshot (premultiplied RGBA over transparent stage)
     uniform vec2 uViewport;
-    uniform vec4 uRect;    // x, y, w, h in CSS px
+    uniform vec2 uDomSize;   // Document CSS width & height covered by uDom
+    uniform vec2 uScroll;    // Live (scrollX, scrollY) in CSS px
+    uniform vec4 uRect;      // x, y, w, h in CSS px
     uniform float uRadius;
     uniform float uOpacity;
     uniform float uDark;
     uniform float uRefract;
     uniform float uMirror;
-    uniform float uMode;   // 0.0 = monolithic radial card, 1.0 = secondary menu/popover/dialog
+    uniform float uMode;     // 0.0 = monolithic radial card, 1.0 = secondary menu/popover/dialog
+    uniform float uUseDom;   // 1.0 on fixed/sticky chrome & menus/dialogs; 0.0 on regular stage cards
 
     // Exact circular rounded-box SDF (p=2) matching CSS border-radius 100% — NEVER p=4 squircle inside p=2 CSS clip!
     float sdRoundBox(vec2 p, vec2 hs, float r) {
@@ -361,6 +365,15 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
     }
     vec2 vpToUv(vec2 vpPx) {
       return clamp(vpPx / max(uViewport, vec2(1.0)), vec2(0.002), vec2(0.998));
+    }
+    // Composites scrolling HTML content (uDom, premultiplied) cleanly OVER fixed stage wallpaper (uBack)!
+    vec3 sampleScene(vec2 vpPx, float lod) {
+      vec3 base = textureLod(uBack, vpToUv(vpPx), lod).rgb;
+      if (uUseDom < 0.5) return base;
+      vec2 dUv = (vpPx + uScroll) / max(uDomSize, vec2(1.0));
+      if (dUv.x < 0.0 || dUv.x > 1.0 || dUv.y < 0.0 || dUv.y > 1.0) return base;
+      vec4 dom = textureLod(uDom, clamp(dUv, vec2(0.001), vec2(0.999)), lod);
+      return dom.rgb + base * (1.0 - dom.a);
     }
     vec3 saturateCol(vec3 c, float s) {
       float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -391,11 +404,11 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
         vec2 b = radialBend(p, d, hs, magK, radialAmp, powerK);
         float rr = radialRatio(d, hs);
         float disp = 0.075 * pow(rr, 3.5) * uRefract;
-        if (disp < 0.002) return textureLod(uBack, vpToUv(origin + p + b), 0.0).rgb;
+        if (disp < 0.002) return sampleScene(origin + p + b, 0.0);
         vec3 c;
-        c.r = textureLod(uBack, vpToUv(origin + p + b * (1.0 + disp)), 0.0).r;
-        c.g = textureLod(uBack, vpToUv(origin + p + b), 0.0).g;
-        c.b = textureLod(uBack, vpToUv(origin + p + b * (1.0 - disp)), 0.0).b;
+        c.r = sampleScene(origin + p + b * (1.0 + disp), 0.0).r;
+        c.g = sampleScene(origin + p + b, 0.0).g;
+        c.b = sampleScene(origin + p + b * (1.0 - disp), 0.0).b;
         return c;
       }
       float lod = clamp(log2(max(1.0, blurPx * 0.34)), 0.0, 3.0);
@@ -410,13 +423,13 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
         float w = exp(-2.1 * fi) * inside;
         if (w > 0.0001) {
           vec2 bt = radialBend(t, dt, hs, magK, radialAmp, powerK);
-          acc += textureLod(uBack, vpToUv(origin + t + bt), lod).rgb * w;
+          acc += sampleScene(origin + t + bt, lod) * w;
           wSum += w;
         }
       }
       if (wSum <= 0.0001) {
         vec2 b = radialBend(p, d, hs, magK, radialAmp, powerK);
-        return textureLod(uBack, vpToUv(origin + p + b), lod).rgb;
+        return sampleScene(origin + p + b, lod);
       }
       return acc / wSum;
     }
@@ -452,15 +465,28 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
 
       vec3 col = sampleMonolithicGlass(p, d, hs, r, blurPx, magK, radialAmp, powerK);
 
+      // Seamless corner & curved-rim prismatic RGB chromatic dispersion at ALL opacities (0% / 26% / 68%):
+      // Delta-injection at the SAME blur LOD guarantees ZERO center-vs-edge seam while lighting up bent corners!
+      float dispAmt = 0.18 * pow(rr, 2.5) * uRefract;
+      if (blurPx >= 0.5 && dispAmt > 0.002) {
+        vec2 bC = radialBend(p, d, hs, magK, radialAmp, powerK);
+        float dLod = clamp(log2(max(1.0, blurPx * 0.34)), 0.0, 2.2);
+        vec3 baseRef = sampleScene(vpPx + bC, dLod);
+        float rDelta = sampleScene(vpPx + bC * (1.0 + dispAmt), dLod).r - baseRef.r;
+        float bDelta = sampleScene(vpPx + bC * (1.0 - dispAmt), dLod).b - baseRef.b;
+        col.r = clamp(col.r + rDelta * 0.95, 0.0, 1.0);
+        col.b = clamp(col.b + bDelta * 0.95, 0.0, 1.0);
+      }
+
       // Menu/Popover mode (onemorethink.dev GlassPopup): blend 14% crisp curved-rim refraction over silky frost
       // so secondary menus flash unmistakable live liquid-glass refraction while staying effortlessly legible!
       if (isMenu > 0.5 && uRefract > 0.01) {
         vec2 bSharp = radialBend(p, d, hs, magK, radialAmp, powerK);
         float disp = 0.09 * pow(rr, 3.0);
         vec3 crisp;
-        crisp.r = textureLod(uBack, vpToUv(vpPx + bSharp * (1.0 + disp)), 0.4).r;
-        crisp.g = textureLod(uBack, vpToUv(vpPx + bSharp), 0.4).g;
-        crisp.b = textureLod(uBack, vpToUv(vpPx + bSharp * (1.0 - disp)), 0.4).b;
+        crisp.r = sampleScene(vpPx + bSharp * (1.0 + disp), 0.4).r;
+        crisp.g = sampleScene(vpPx + bSharp, 0.4).g;
+        crisp.b = sampleScene(vpPx + bSharp * (1.0 - disp), 0.4).b;
         col = mix(col, crisp, 0.16 * pow(rr, 2.0));
       }
 
@@ -487,7 +513,7 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
       col += mix(vec3(1.0), vec3(0.78, 0.90, 1.0), uDark) * (domeSky * domeCenter * mix(0.045, 0.032, uDark));
 
       // Smooth continuous MIRROR outward neighbor color reflection wrapping gently around the curved edge
-      vec3 rimEnv = saturateCol(textureLod(uBack, vpToUv(vpPx + rimGrad * 28.0), 2.0).rgb, 1.65);
+      vec3 rimEnv = saturateCol(sampleScene(vpPx + rimGrad * 28.0, 2.0), 1.65);
       if (uMirror > 0.01) {
         float mW = pow(rr, 4.2) * mix(0.46, 0.38, uDark) * uMirror;
         col = mix(col, mix(col, rimEnv, 0.72) + rimEnv * 0.14, mW);
@@ -519,23 +545,31 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
   gl.attachShader(prog, comp(gl.FRAGMENT_SHADER, fs));
   gl.linkProgram(prog);
   const loc = (n) => gl.getUniformLocation(prog, n);
-  const u = { back: loc("uBack"), vp: loc("uViewport"), rect: loc("uRect"), radius: loc("uRadius"), op: loc("uOpacity"), dark: loc("uDark"), refract: loc("uRefract"), mirror: loc("uMirror"), mode: loc("uMode") };
+  const u = { back: loc("uBack"), dom: loc("uDom"), vp: loc("uViewport"), domSize: loc("uDomSize"), scroll: loc("uScroll"), rect: loc("uRect"), radius: loc("uRadius"), op: loc("uOpacity"), dark: loc("uDark"), refract: loc("uRefract"), mirror: loc("uMirror"), mode: loc("uMode"), useDom: loc("uUseDom") };
 
-  const tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const mkTex = () => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    return t;
+  };
+  const tex = mkTex(), domTex = mkTex();
+  const maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
 
   const cards = new Map();
-  let raf = 0, globalOp = opacity, globalDark = Boolean(dark), globalRefract = refract ? 1 : 0, globalMirror = mirror ? 1 : 0, backdropVersion = 0;
+  let raf = 0, globalOp = opacity, globalDark = Boolean(dark), globalRefract = refract ? 1 : 0, globalMirror = mirror ? 1 : 0;
+  let backdropVersion = 0, domVersion = 0, hasDom = false, domW = 1, domH = 1;
   const readRadius = (el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || 24;
 
   const renderAll = () => {
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const vpW = window.innerWidth, vpH = window.innerHeight;
+    const sx = window.scrollX || 0, sy = window.scrollY || 0;
 
     // Pass 1: Batch ALL layout reads before ANY canvas resize or WebGL draw (zero layout thrash)
     const visible = [];
@@ -552,18 +586,21 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
     if (off.width < maxPw || off.height < maxPh) { off.width = maxPw; off.height = maxPh; }
 
     gl.useProgram(prog);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.uniform1i(u.back, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(u.back, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, domTex); gl.uniform1i(u.dom, 1);
     gl.uniform2f(u.vp, vpW, vpH);
+    gl.uniform2f(u.domSize, domW, domH);
+    gl.uniform2f(u.scroll, sx, sy);
     gl.enable(gl.SCISSOR_TEST);
 
-    // Pass 2: Draw & direct-copy blit ONLY cards whose rect or optical state actually changed (skips fixed docks / stuck sticky headers!)
+    // Pass 2: Draw & direct-copy blit ONLY cards whose rect or optical/scroll state actually changed!
     for (const { st, r, pw, ph } of visible) {
       const op = st.opacity ?? globalOp;
       const dFlag = (st.dark ?? globalDark) ? 1 : 0;
       const mFlag = st.mode === "menu" ? 1 : 0;
-      const key = `${Math.round(r.left * 2)},${Math.round(r.top * 2)},${pw},${ph},${st.radius.toFixed(1)},${op.toFixed(3)},${dFlag},${mFlag},${globalRefract},${globalMirror},${backdropVersion},${vpW}x${vpH}`;
+      const uDomFlag = (hasDom && st.useDom) ? 1 : 0;
+      const scrollKey = uDomFlag ? `${Math.round(sx)},${Math.round(sy)},${domVersion}` : "0";
+      const key = `${Math.round(r.left * 2)},${Math.round(r.top * 2)},${pw},${ph},${st.radius.toFixed(1)},${op.toFixed(3)},${dFlag},${mFlag},${uDomFlag},${scrollKey},${globalRefract},${globalMirror},${backdropVersion},${vpW}x${vpH}`;
       if (st.lastKey === key) continue;
       st.lastKey = key;
 
@@ -579,6 +616,7 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
       gl.uniform1f(u.refract, globalRefract);
       gl.uniform1f(u.mirror, globalMirror);
       gl.uniform1f(u.mode, mFlag);
+      gl.uniform1f(u.useDom, uDomFlag);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // Direct pixel overwrite ("copy") skips an entire clearRect + alpha-blend pass per card
       st.ctx2d.globalCompositeOperation = "copy";
@@ -592,9 +630,22 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
   const uploadBackdrop = (src = backdropCanvasOrImg) => {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     gl.generateMipmap(gl.TEXTURE_2D);
     backdropVersion++;
+    schedule();
+  };
+  // Upload scrolling HTML content snapshot (premultiplied alpha -> ZERO dark mipmap fringes around paper bands!)
+  const uploadDomBackdrop = (domCanvas, docWidth, docHeight) => {
+    gl.bindTexture(gl.TEXTURE_2D, domTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, domCanvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    domW = Math.max(1, docWidth); domH = Math.max(1, docHeight);
+    hasDom = true; domVersion++;
     schedule();
   };
 
@@ -607,7 +658,9 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
   uploadBackdrop();
 
   return {
+    maxTexSize,
     uploadBackdrop,
+    uploadDomBackdrop,
     mountCard(el, opts = {}) {
       let c = el.querySelector(":scope > canvas.lg-gl-layer");
       if (!c) {
@@ -616,7 +669,12 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
         c.setAttribute("aria-hidden", "true");
         el.prepend(c);
       }
-      cards.set(el, { canvas: c, ctx2d: c.getContext("2d"), opacity: opts.opacity, dark: opts.dark, mode: opts.mode || "card", radius: readRadius(el), lastKey: "" });
+      const pos = getComputedStyle(el).position;
+      // Fixed/sticky bars & ALL floating overlays (Menu, Popover, Toast, Dialog) automatically refract scrolling HTML + L1 cards!
+      const isFloating = opts.mode === "menu" || pos === "fixed" || pos === "sticky"
+        || el.classList.contains("lg-l3-popover") || el.classList.contains("lg-l4-modal");
+      const useDom = opts.domBackdrop ?? isFloating;
+      cards.set(el, { canvas: c, ctx2d: c.getContext("2d"), opacity: opts.opacity, dark: opts.dark, mode: opts.mode || "card", useDom, radius: readRadius(el), lastKey: "" });
       ro.observe(el);
       schedule();
     },
@@ -1627,6 +1685,114 @@ export function mountGlassMenu(triggerEl, menuEl, engine, { align = "right", opa
 }
 
 /**
+ * 2.8 Drop-In Zero-Dependency Scrolling DOM Backdrop Snapper (`createDomBackdropSnapper`):
+ * Enables fixed/sticky WebGL2 topbars, floating docks, Toasts, secondary Menus/Popovers, and L4 Dialogs
+ * to REAL-TIME REFRACT scrolling HTML paper sections, bold headings, code blocks, images, AND in-flow L1 glass cards
+ * (NEVER piercing through white paper or L1 cards to raw wallpaper!).
+ * Zero scroll DOM repaint — scroll updates ONLY the GPU `uScroll` uniform at 60+ fps across Chrome, Safari & Firefox!
+ * Call `snapper.capture()` whenever theme, layout, or dynamic content (e.g. accordion/dialog open) changes!
+ */
+export function createDomBackdropSnapper(engine, { root = document.body, excludeSelector = ".lg-l3-popover, .lg-l4-modal, [data-glass-skip]", maxDim = 4096 } = {}) {
+  if (!engine?.uploadDomBackdrop) return { capture() {}, destroy() {} };
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "HEAD"]);
+  const hasVisibleColor = (c) => Boolean(c && c !== "transparent" && c !== "rgba(0, 0, 0, 0)");
+
+  const drawWrapped = (text, rects, sx, sy) => {
+    if (rects.length <= 1) {
+      const r = rects[0];
+      if (r && r.width > 0) ctx.fillText(text, r.left + sx, r.top + sy + r.height * 0.5);
+      return;
+    }
+    let idx = 0;
+    for (let li = 0; li < rects.length && idx < text.length; li++) {
+      const r = rects[li], maxW = r.width + 2;
+      let line = "";
+      while (idx < text.length) {
+        const ch = text[idx];
+        if (line && ctx.measureText(line + ch).width > maxW) break;
+        line += ch; idx++;
+      }
+      if (line.trim()) ctx.fillText(line.trimStart(), r.left + sx, r.top + sy + r.height * 0.5);
+    }
+  };
+
+  const capture = () => {
+    engine.renderSync?.();
+    const docW = Math.max(window.innerWidth, document.documentElement.scrollWidth);
+    const docH = Math.max(window.innerHeight, document.documentElement.scrollHeight);
+    const capMax = Math.min(maxDim, engine.maxTexSize || 4096);
+    const scale = Math.min(1.5, capMax / Math.max(docW, docH, 1));
+    canvas.width = Math.max(2, Math.round(docW * scale));
+    canvas.height = Math.max(2, Math.round(docH * scale));
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, docW, docH);
+
+    const sx = window.scrollX || 0, sy = window.scrollY || 0;
+    const range = document.createRange();
+
+    const walk = (el) => {
+      if (!el || el.nodeType !== 1 || SKIP_TAGS.has(el.tagName)) return;
+      if (el !== root && excludeSelector && el.matches?.(excludeSelector)) return;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) < 0.02) return;
+      if (el !== root && (cs.position === "fixed" || cs.position === "sticky") && !el.hasAttribute("data-glass-content")) return;
+
+      const r = el.getBoundingClientRect();
+      const x = r.left + sx, y = r.top + sy, w = r.width, h = r.height;
+      if (el !== root && w > 0.5 && h > 0.5) {
+        const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, w * 0.5, h * 0.5);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, parseFloat(cs.opacity) || 1);
+        if (hasVisibleColor(cs.backgroundColor)) {
+          ctx.fillStyle = cs.backgroundColor;
+          ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.fill();
+        }
+        const bw = parseFloat(cs.borderTopWidth) || 0;
+        if (bw > 0 && hasVisibleColor(cs.borderTopColor)) {
+          ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = bw;
+          ctx.beginPath(); ctx.roundRect(x + bw * 0.5, y + bw * 0.5, Math.max(0, w - bw), Math.max(0, h - bw), rad); ctx.stroke();
+        }
+        if (el.tagName === "IMG" && el.complete && el.naturalWidth > 0) {
+          ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.clip();
+          ctx.drawImage(el, x, y, w, h);
+        } else if (el.tagName === "CANVAS" && el.width > 0 && el.height > 0) {
+          ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.clip();
+          ctx.drawImage(el, x, y, w, h);
+        }
+        ctx.restore();
+      }
+
+      // Paint direct text nodes at exact browser-laid-out Range line coordinates
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      ctx.fillStyle = cs.color; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      for (const child of el.childNodes) {
+        if (child.nodeType === 3) {
+          const txt = child.textContent?.replace(/\s+/g, " ").trim();
+          if (!txt) continue;
+          range.selectNodeContents(child);
+          const rects = [...range.getClientRects()].filter((cr) => cr.width > 0.5 && cr.height > 0.5);
+          if (rects.length) drawWrapped(txt, rects, sx, sy);
+        } else if (child.nodeType === 1) {
+          walk(child);
+        }
+      }
+    };
+
+    walk(root);
+    engine.uploadDomBackdrop(canvas, docW, docH);
+  };
+
+  let t = 0;
+  const onResize = () => { clearTimeout(t); t = setTimeout(capture, 180); };
+  window.addEventListener("resize", onResize, { passive: true });
+  document.fonts?.ready?.then(capture);
+  requestAnimationFrame(capture);
+  return { capture, destroy() { clearTimeout(t); window.removeEventListener("resize", onResize); } };
+}
+
+/**
  * 2.3B Zero-WebGL Fallback ONLY: SVG Gooey metaball bridge with exact 0.50 alpha cutoff
  * (`shift = -contrast / 2` -> zero 2px silhouette bloat!). Keep sibling foreground buttons borderless!
  */
@@ -2067,4 +2233,4 @@ export class FluidAxis {
 21. **NEVER Clip a `p=4` Squircle Card Shader Inside a CSS `border-radius` (`p=2`) Canvas OR Stack `--lg-inner-caustic` on `.lg-gl-card`**: A `p=4` squircle sticks out `3.75px` past a CSS `border-radius: 28px` circle at 45°, chopping off `96%` of the `1.15px` Fresnel corner highlight so straight sides glow while all 4 corners go dark! Always use exact `sdRoundBox` (`p=2`) for `shape()` + `onemorethink.dev`'s `field()` (`fieldR = max(r, bevel)`) for refraction normals, drop `--lg-inner-caustic` from `.lg-gl-card`, and tint rim specular with real `MIRROR` backdrop environment color so every card's edge looks organic and unique!
 22. **NEVER Split Card Edges From Center ("Sharp Frame Around Blurry Middle") OR Leave Menus/Popovers on Flat CSS Blur**:
     - **Monolithic Cards (`mode: "card"`)**: NEVER use `rimBlur = interiorBlur * 0.18` or `tintMix * (1 - 0.38)` or concentric dark/bright inner rings (`depthGroove`/`innerShoulder`) — they visually glue a separate sharp ring onto a flat blurry middle! Always use the v2.1 **16-tap SDF-masked per-tap-bent `sampleMonolithicGlass`** (`step(dt, 0.0)` + C^infinity `radialBend` reaching 72% inward + gentle whole-card convex magnification + `1.50×` saturation + silky whole-face sky dome sheen) so the ENTIRE card from center to rim reads as ONE unified solid piece of liquid glass!
-    - **WebGL2 Secondary Menus / Popovers / Dialogs (`mountGlassMenu` + `mode: "menu"`)**: NEVER leave dropdown menus or popovers on flat CSS `backdrop-filter: blur(14px)` or weak `u^3` SVG filters! Mount them on the SAME shared WebGL2 engine via `mountGlassMenu(trigger, menu, engine)` (`mode: "menu"`: 86% silky 16-tap frost + 14% crisp 42px edge refraction + `MIRROR` rim reflections + liquid pour spring + staggered item unblur + Frame 1 `opacity: 1.0`)!
+    - **WebGL2 Secondary Menus / Popovers / Toasts / Dialogs (`mountGlassMenu` + `mode: "menu"` + `createDomBackdropSnapper`)**: NEVER leave dropdown menus, toasts, or dialogs on flat CSS blur — AND NEVER let fixed topbars, floating docks, toasts, menus, or dialogs pierce through opaque `.paper` sections or underlying L1 cards to raw wallpaper! Always attach **`createDomBackdropSnapper(engine)`** (§2.8) so fixed/sticky bars & floating overlays composite premultiplied scrolling HTML + L1 cards (`uDom` + live `uScroll`) over `uBack` at 60+ fps with zero scroll DOM repaint (call `snapper.capture()` on theme/layout/dialog-open changes)!
