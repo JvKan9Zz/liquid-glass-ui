@@ -1272,12 +1272,14 @@ export function mountGlassTabs(host, { items = ["One", "Two", "Three"], activeIn
   };
 
   const wake = () => {
+    if (!rects.length) return;
     paintTextures();
     if (raf) return;
     last = performance.now();
     const tick = (now) => {
       const dt = Math.max(0.001, Math.min(0.033, (now - last) / 1000)); last = now;
       const targetR = rects[active] || rects[0];
+      if (!targetR) { raf = 0; return; }
       const tCx = held && dragX !== null ? Math.max(rects[0].center, Math.min(rects[rects.length - 1].center, dragX)) : targetR.center;
       const tLo = tCx - targetR.width * 0.5, tHi = tCx + targetR.width * 0.5;
       const curCx = (loS.x + hiS.x) * 0.5;
@@ -1304,7 +1306,7 @@ export function mountGlassTabs(host, { items = ["One", "Two", "Three"], activeIn
     const ang = Math.round((Math.atan2((e.clientY - tr.top - track.clientTop) - th * 0.5, (e.clientX - tr.left - track.clientLeft) - curCx) * 360) / Math.PI) * (Math.PI / 360);
     lightDir = [Math.cos(ang), Math.sin(ang)];
   };
-  const nearest = (x) => rects.reduce((best, r, i) => (Math.abs(x - r.center) < Math.abs(x - rects[best].center) ? i : best), 0);
+  const nearest = (x) => (rects.length ? rects.reduce((best, r, i) => (Math.abs(x - r.center) < Math.abs(x - rects[best].center) ? i : best), 0) : active);
   const select = (idx, emit = true) => {
     active = Math.max(0, Math.min(items.length - 1, idx));
     btns.forEach((b, i) => b.setAttribute("aria-selected", String(i === active)));
