@@ -200,6 +200,8 @@ Drop-in, zero-dependency Web recipes delivering **true Apple iOS 26 Liquid Glass
 .lg-gl-card.lg-l1 { box-shadow: var(--lg-shadow-l1); }
 .lg-gl-card.lg-l2 { box-shadow: var(--lg-shadow-l2); }
 .lg-gl-card.lg-l3 { box-shadow: var(--lg-shadow-l3); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lg-gl-card.lg-l3-popover { background: transparent; box-shadow: var(--lg-shadow-l3-popover); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lg-gl-card.lg-l4-modal { background: transparent; box-shadow: var(--lg-shadow-l4); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .lg-l3-popover {
   border-radius: 16px;
   background: rgb(var(--lg-surface-rgb) / var(--lg-overlay-alpha));
@@ -316,13 +318,14 @@ export function stepSpring(s, target, omega, zeta, dt) {
 }
 
 /**
- * Shared WebGL2 engine for flagship Apple-grade Liquid Glass Cards & Panels over a high-contrast backdrop/content canvas.
- * Features:
- * - True thick-glass convex bevel (bevel up to 38px, 36-48px Snell refraction + subtle edge magnification!)
- * - Real 7-tap spectral RGB prismatic dispersion along curved rims (0px distortion in flat text centers!)
- * - Real 9-tap Vogel-disk smooth blur (0% crystal lens <-> 26% Apple Liquid Glass <-> 75%+ velvet milk-glass!)
- * - 3D glass rim volume (outer razor Fresnel lip + inner bevel caustic shoulder + dark-side optical thickness + MIRROR neighbor reflections)
- * - Live `setRefract(bool)` / `setMirror(bool)` uniforms + synchronous zero-lag scroll + 0.0% idle CPU/GPU!
+ * Shared WebGL2 engine for flagship Apple-grade Liquid Glass Cards, Bars & Secondary Menus/Popovers/Dialogs.
+ * v2.1 Monolithic Radial Optics (inspired by onemorethink.dev `frostedRadial` + `GlassPopup`):
+ * - mode: "card" (default): Single 16-tap SDF-masked per-tap-bent Vogel-disk spiral (`step(dt, 0.0)`),
+ *   C^infinity radial bend reaching 72% inward + gentle whole-card convex magnification + 1.50x vibrant saturation
+ *   + unified surface tint & silky whole-face sky dome sheen -> ZERO center-vs-edge seam, alive luminous interior!
+ * - mode: "menu": Dedicated WebGL2 Liquid Glass for secondary Menus, Dropdowns, Popovers & Dialogs
+ *   (86% smooth 16-tap frost + 14% crisp 42px curved-rim Snell refraction + MIRROR reflections + 0.5px luminous hairline)!
+ * - Live `setRefract(bool)` / `setMirror(bool)` uniforms + `renderSync()` + `unmountCard(el)` + 0.0% idle CPU/GPU!
  */
 export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.26, dark = false, refract = true, mirror = true } = {}) {
   if (window.matchMedia?.("(prefers-reduced-transparency: reduce)").matches) return null;
@@ -349,6 +352,7 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
     uniform float uDark;
     uniform float uRefract;
     uniform float uMirror;
+    uniform float uMode;   // 0.0 = monolithic radial card, 1.0 = secondary menu/popover/dialog
 
     // Exact circular rounded-box SDF (p=2) matching CSS border-radius 100% — NEVER p=4 squircle inside p=2 CSS clip!
     float sdRoundBox(vec2 p, vec2 hs, float r) {
@@ -362,18 +366,59 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
       float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
       return clamp(mix(vec3(y), c, s), 0.0, 1.0);
     }
-    // Real 9-tap golden-angle Vogel-disk smooth blur (silky frosted glass at 26%+, razor crystal at 0%!)
-    vec3 sampleVogelBlur(vec2 px, float blurPx) {
-      if (blurPx < 0.6) return textureLod(uBack, vpToUv(px), 0.0).rgb;
-      float lod = clamp(log2(max(1.0, blurPx * 0.36)), 0.0, 3.2);
-      vec3 acc = vec3(0.0);
-      for (int i = 0; i < 9; i++) {
-        float fi = float(i);
-        float ang = fi * 2.39996323;
-        float rad = sqrt((fi + 0.5) / 9.0) * blurPx;
-        acc += textureLod(uBack, vpToUv(px + vec2(cos(ang), sin(ang)) * rad), lod).rgb;
+
+    // Smooth C^infinity radial ratio reaching 72% of half the card's shorter side inward (ZERO inner frame cutoff!)
+    float radialRatio(float d, vec2 hs) {
+      float span = max(28.0, min(hs.x, hs.y) * 0.72);
+      return clamp(1.0 - max(-d, 0.0) / span, 0.0, 1.0);
+    }
+
+    // Monolithic continuous radial bend + subtle whole-card convex magnification (alive interior + seamless curved rim!)
+    vec2 radialBend(vec2 q, float d, vec2 hs, float magK, float radialAmp, float powerK) {
+      float rr = radialRatio(d, hs);
+      float k = pow(rr, powerK) * smoothstep(1.5, -0.5, d);
+      vec2 pull = (-q / max(length(q), 1e-4)) * (k * radialAmp);
+      // Gentle convex lens magnification across the whole interior (0px at center -> max 9px near edge, C^infinity smooth!)
+      vec2 mag = -clamp(q * magK, vec2(-9.0), vec2(9.0));
+      return (pull + mag) * uRefract;
+    }
+
+    // onemorethink.dev frostedRadial: 16-tap golden-angle Gaussian spiral where EVERY tap bends individually
+    // and masks out outside pixels (step(dt, 0.0)) -> ONE unified continuous glass medium, ZERO center-vs-edge seam!
+    vec3 sampleMonolithicGlass(vec2 p, float d, vec2 hs, float r, float blurPx, float magK, float radialAmp, float powerK) {
+      vec2 origin = uRect.xy + hs;
+      if (blurPx < 0.5) {
+        vec2 b = radialBend(p, d, hs, magK, radialAmp, powerK);
+        float rr = radialRatio(d, hs);
+        float disp = 0.075 * pow(rr, 3.5) * uRefract;
+        if (disp < 0.002) return textureLod(uBack, vpToUv(origin + p + b), 0.0).rgb;
+        vec3 c;
+        c.r = textureLod(uBack, vpToUv(origin + p + b * (1.0 + disp)), 0.0).r;
+        c.g = textureLod(uBack, vpToUv(origin + p + b), 0.0).g;
+        c.b = textureLod(uBack, vpToUv(origin + p + b * (1.0 - disp)), 0.0).b;
+        return c;
       }
-      return acc / 9.0;
+      float lod = clamp(log2(max(1.0, blurPx * 0.34)), 0.0, 3.0);
+      vec3 acc = vec3(0.0);
+      float wSum = 0.0;
+      for (int i = 0; i < 16; i++) {
+        float fi = (float(i) + 0.5) / 16.0;
+        float ang = float(i) * 2.39996323;
+        vec2 t = p + vec2(cos(ang), sin(ang)) * (sqrt(fi) * blurPx);
+        float dt = sdRoundBox(t, hs, r);
+        float inside = step(dt, 0.0);
+        float w = exp(-2.1 * fi) * inside;
+        if (w > 0.0001) {
+          vec2 bt = radialBend(t, dt, hs, magK, radialAmp, powerK);
+          acc += textureLod(uBack, vpToUv(origin + t + bt), lod).rgb * w;
+          wSum += w;
+        }
+      }
+      if (wSum <= 0.0001) {
+        vec2 b = radialBend(p, d, hs, magK, radialAmp, powerK);
+        return textureLod(uBack, vpToUv(origin + p + b), lod).rgb;
+      }
+      return acc / wSum;
     }
 
     void main() {
@@ -389,100 +434,77 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
       float alpha = 1.0 - smoothstep(-0.6, 0.6, d);
       if (alpha <= 0.001) { fragColor = vec4(0.0); return; }
 
-      // Generous thick-glass bevel (up to 38px on cards) so optical refraction & rim volume are unmistakably visible!
-      float bevel = min(min(hs.x, hs.y) * 0.48, max(24.0, min(r * 1.25, 38.0)));
       float depth = max(-d, 0.0);
-      float u = clamp(1.0 - depth / bevel, 0.0, 1.0);
-
-      // Dual-SDF field(p): fieldR >= bevel eliminates 45deg corner refraction seams completely!
-      float fieldR = min(min(hs.x, hs.y) - 0.5, max(r, bevel));
+      float rr = radialRatio(d, hs);
       float eps = 0.75;
       vec2 rimGrad = normalize(vec2(
         sdRoundBox(p + vec2(eps, 0.0), hs, r) - sdRoundBox(p - vec2(eps, 0.0), hs, r),
         sdRoundBox(p + vec2(0.0, eps), hs, r) - sdRoundBox(p - vec2(0.0, eps), hs, r)
       ) + vec2(1e-5));
-      vec2 fieldGrad = normalize(vec2(
-        sdRoundBox(p + vec2(eps, 0.0), hs, fieldR) - sdRoundBox(p - vec2(eps, 0.0), hs, fieldR),
-        sdRoundBox(p + vec2(0.0, eps), hs, fieldR) - sdRoundBox(p - vec2(0.0, eps), hs, fieldR)
-      ) + vec2(1e-5));
 
       float a = clamp(uOpacity, 0.0, 1.0);
-      // True frosted interior when a > 0.05 (6-8px at 26%, 20px at 80%), clearing 82% on the curved crystal bevel!
-      float interiorBlur = smoothstep(0.04, 0.80, a) * 20.0;
-      float rimBlur = interiorBlur * (1.0 - smoothstep(0.14, 0.88, u) * 0.82);
+      float isMenu = step(0.5, uMode);
+      // Unified blur radius across 100% of the glass body (ZERO sharp-frame-around-blurry-center seam!)
+      float blurPx = mix(smoothstep(0.03, 0.85, a) * 18.0, 10.5, isMenu);
+      float radialAmp = mix(min(min(hs.x, hs.y) * 0.34, 34.0), min(min(hs.x, hs.y) * 0.42, 42.0), isMenu);
+      float powerK = mix(5.8, 8.5, isMenu);
+      float magK = mix(0.030, 0.018, isMenu);
 
-      // Convex thick-glass dome profile (pow(us, 1.55) / sqrt(1 - us^2)): flat 0px center + strong 36-48px edge bend!
-      float us = u * 0.94;
-      float slope = pow(us, 1.55) / sqrt(max(1.0 - us * us, 0.03));
-      vec3 N = normalize(vec3(fieldGrad * slope * 1.45 * uRefract, 1.0));
-      vec3 R = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / 1.66);
-      vec2 magPull = -fieldGrad * (bevel * 0.16 * smoothstep(0.08, 0.95, u));
-      vec2 refractPx = ((R.xy / max(-R.z, 0.38)) * min(bevel * 1.38, 48.0) + magPull) * uRefract;
+      vec3 col = sampleMonolithicGlass(p, d, hs, r, blurPx, magK, radialAmp, powerK);
 
-      // Smooth center-to-bevel transition: 9-tap Vogel blur in center -> jewel-sharp 7-tap prismatic RGB dispersion on rim!
-      float bevMix = smoothstep(0.14, 0.42, u) * uRefract;
-      vec3 centerCol = (bevMix < 0.99) ? sampleVogelBlur(vpPx + refractPx, interiorBlur) : vec3(0.0);
-      vec3 col = centerCol;
-      if (bevMix > 0.01) {
-        float disp = 0.15 * smoothstep(0.16, 0.96, u);
-        float rimLod = clamp(log2(max(1.0, rimBlur * 0.55)), 0.0, 2.6);
-        vec3 refr = vec3(0.0);
-        float wR = 0.0, wG = 0.0, wB = 0.0;
-        for (int i = -3; i <= 3; i++) {
-          float fi = float(i) / 3.0;
-          vec3 s = textureLod(uBack, vpToUv(vpPx + refractPx * (1.0 + disp * fi)), rimLod).rgb;
-          vec3 wt = vec3(
-            clamp(1.0 - max(fi, 0.0) * 1.4, 0.0, 1.0),
-            1.0 - abs(fi) * 0.85,
-            clamp(1.0 + min(fi, 0.0) * 1.4, 0.0, 1.0)
-          );
-          refr += s * wt; wR += wt.r; wG += wt.g; wB += wt.b;
-        }
-        refr /= vec3(wR, wG, wB);
-        col = mix(centerCol, refr, bevMix);
+      // Menu/Popover mode (onemorethink.dev GlassPopup): blend 14% crisp curved-rim refraction over silky frost
+      // so secondary menus flash unmistakable live liquid-glass refraction while staying effortlessly legible!
+      if (isMenu > 0.5 && uRefract > 0.01) {
+        vec2 bSharp = radialBend(p, d, hs, magK, radialAmp, powerK);
+        float disp = 0.09 * pow(rr, 3.0);
+        vec3 crisp;
+        crisp.r = textureLod(uBack, vpToUv(vpPx + bSharp * (1.0 + disp)), 0.4).r;
+        crisp.g = textureLod(uBack, vpToUv(vpPx + bSharp), 0.4).g;
+        crisp.b = textureLod(uBack, vpToUv(vpPx + bSharp * (1.0 - disp)), 0.4).b;
+        col = mix(col, crisp, 0.16 * pow(rr, 2.0));
       }
 
-      // Breathable crystal-first tint (Light 26% -> only ~14% airy tint, never a flat opaque white film!)
-      vec3 tint = mix(vec3(246.0, 250.0, 255.0) / 255.0, vec3(16.0, 24.0, 39.0) / 255.0, uDark);
-      float tintMix = (uDark > 0.5)
-        ? min(mix(0.06, 0.84, pow(a, 1.15)) + a * (1.0 - a) * 0.34, 0.86)
-        : mix(0.03, 0.72, pow(a, 1.35));
-
-      float sat = mix(mix(1.22, 1.46, smoothstep(0.05, 0.75, a)), mix(1.18, 1.08, a), uDark);
+      // Unified 1.50x optical saturation & unified surface tint (NO -38% rim cutout -> 100% monolithic material!)
+      float sat = mix(mix(1.32, 1.54, smoothstep(0.05, 0.70, a)), mix(1.22, 1.12, a), uDark);
       col = saturateCol(col, sat);
       if (uDark > 0.5) {
         float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        col = mix(col, col * 0.76, smoothstep(0.76, 1.0, luma) * (1.0 - smoothstep(0.0, 0.45, a)) * 0.55);
-      }
-      // Keep curved rim even clearer than interior so optical refraction & prism dispersion pop unmistakably!
-      col = mix(col, tint, tintMix * (1.0 - 0.38 * smoothstep(0.35, 0.96, u)));
-
-      // MIRROR: rich outward neighbor color reflections wrapping around the curved Fresnel edge!
-      float fresnel = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.0);
-      vec3 rimEnv = saturateCol(textureLod(uBack, vpToUv(vpPx + rimGrad * 32.0), 1.8).rgb, 1.75);
-      if (u > 0.22 && uMirror > 0.01) {
-        float mW = smoothstep(0.22, 0.98, u) * fresnel * mix(0.66, 0.56, uDark) * uMirror;
-        col = mix(col, mix(col, rimEnv, 0.76) + rimEnv * 0.16, mW);
+        col = mix(col, col * 0.78, smoothstep(0.76, 1.0, luma) * (1.0 - smoothstep(0.0, 0.45, a)) * 0.52);
       }
 
-      // 3D Physical Glass Thickness & Sculpted Rim Volume (outer razor lip + inner caustic shoulder + dark-side glass depth)
+      vec3 tint = mix(vec3(248.0, 251.0, 255.0) / 255.0, vec3(18.0, 26.0, 41.0) / 255.0, uDark);
+      float cardTint = (uDark > 0.5)
+        ? min(mix(0.06, 0.80, pow(a, 1.12)) + a * (1.0 - a) * 0.30, 0.84)
+        : mix(0.04, 0.74, pow(a, 1.25));
+      float menuTint = mix(0.32, 0.54, uDark);
+      float tintMix = mix(cardTint, menuTint, isMenu);
+      col = mix(col, tint, tintMix);
+
+      // Silky whole-face glass dome skylight + bottom internal bounce (gives the MIDDLE real 3D optical life!)
+      vec2 np = p / max(hs, vec2(1.0));
+      float domeSky = smoothstep(-0.85, 0.95, -np.y * 0.78 - np.x * 0.32);
+      float domeCenter = clamp(1.0 - dot(np, np) * 0.28, 0.0, 1.0);
+      col += mix(vec3(1.0), vec3(0.78, 0.90, 1.0), uDark) * (domeSky * domeCenter * mix(0.045, 0.032, uDark));
+
+      // Smooth continuous MIRROR outward neighbor color reflection wrapping gently around the curved edge
+      vec3 rimEnv = saturateCol(textureLod(uBack, vpToUv(vpPx + rimGrad * 28.0), 2.0).rgb, 1.65);
+      if (uMirror > 0.01) {
+        float mW = pow(rr, 4.2) * mix(0.46, 0.38, uDark) * uMirror;
+        col = mix(col, mix(col, rimEnv, 0.72) + rimEnv * 0.14, mW);
+      }
+
+      // Clean 360deg corner-wrapping studio Fresnel rim (ZERO artificial concentric dark/bright picture-frame rings!)
       vec2 L1 = normalize(vec2(-0.68, -0.73)), L2 = normalize(vec2(0.68, 0.73));
       float specKey = pow(max(dot(rimGrad, L1), 0.0), 2.0);
-      float specBnc = pow(max(dot(rimGrad, L2), 0.0), 2.6) * 0.58;
-      float shadeSide = smoothstep(0.0, 0.85, dot(rimGrad, -L1));
-      // Subtle cool internal-reflection thickness band on shadow-facing bevel -> gives unmistakable 3mm glass depth!
-      float depthGroove = exp(-pow((depth - 5.0) / 4.2, 2.0)) * shadeSide * mix(0.18, 0.28, uDark) * (0.4 + 0.6 * uRefract);
-      col *= (1.0 - depthGroove * vec3(1.0, 0.88, 0.72));
-      // Glossy inner bevel shoulder caustic where dome curves into flat top face
-      float innerShoulder = exp(-pow((depth - 4.0) / 3.2, 2.0)) * (specKey * 0.26 + specBnc * 0.14) * mix(1.0, 0.65, uDark);
-      float topSheen = smoothstep(0.18, 0.96, u) * pow(max(-rimGrad.y, 0.0), 1.8) * mix(0.14, 0.09, uDark);
-      float razor = exp(-depth / 1.35);
-      vec3 specTint = mix(mix(vec3(1.0), rimEnv * 0.5 + 0.5, 0.35), mix(vec3(0.86, 0.96, 1.0), rimEnv * 0.55 + 0.45, 0.42), uDark);
-      float specL = (razor * (0.08 + specKey * 0.90 + specBnc * 0.48) + innerShoulder + topSheen + pow(u, 6.0) * fresnel * 0.28) * mix(0.82, 0.72, uDark);
-      col = (uDark > 0.5) ? (col + specTint * specL) : mix(col, specTint, clamp(specL * 0.86, 0.0, 0.84));
+      float specBnc = pow(max(dot(rimGrad, L2), 0.0), 2.6) * 0.55;
+      float razor = exp(-depth / 1.30);
+      float softLip = pow(rr, 7.5) * 0.18;
+      vec3 specTint = mix(mix(vec3(1.0), rimEnv * 0.5 + 0.5, 0.32), mix(vec3(0.88, 0.96, 1.0), rimEnv * 0.55 + 0.45, 0.40), uDark);
+      float specL = (razor * (0.08 + specKey * 0.86 + specBnc * 0.46) + softLip * (0.35 + specKey * 0.65)) * mix(0.78, 0.66, uDark);
+      col = (uDark > 0.5) ? (col + specTint * specL) : mix(col, specTint, clamp(specL * 0.84, 0.0, 0.80));
 
-      float hairline = smoothstep(0.90, 0.0, depth) * mix(0.05, 0.16, uDark);
-      col = mix(col, mix(vec3(0.08, 0.14, 0.26), vec3(0.92, 0.96, 1.0), uDark), hairline);
+      float hairline = smoothstep(0.85, 0.0, depth) * mix(0.045, 0.16, uDark);
+      col = mix(col, mix(vec3(0.08, 0.14, 0.26), vec3(0.94, 0.97, 1.0), uDark), hairline);
       col = clamp(col, 0.0, 1.0);
       fragColor = vec4(col * alpha, alpha);
     }`;
@@ -497,7 +519,7 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
   gl.attachShader(prog, comp(gl.FRAGMENT_SHADER, fs));
   gl.linkProgram(prog);
   const loc = (n) => gl.getUniformLocation(prog, n);
-  const u = { back: loc("uBack"), vp: loc("uViewport"), rect: loc("uRect"), radius: loc("uRadius"), op: loc("uOpacity"), dark: loc("uDark"), refract: loc("uRefract"), mirror: loc("uMirror") };
+  const u = { back: loc("uBack"), vp: loc("uViewport"), rect: loc("uRect"), radius: loc("uRadius"), op: loc("uOpacity"), dark: loc("uDark"), refract: loc("uRefract"), mirror: loc("uMirror"), mode: loc("uMode") };
 
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -508,7 +530,7 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
 
   const cards = new Map();
   let raf = 0, globalOp = opacity, globalDark = Boolean(dark), globalRefract = refract ? 1 : 0, globalMirror = mirror ? 1 : 0, backdropVersion = 0;
-  const readRadius = (el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || 28;
+  const readRadius = (el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || 24;
 
   const renderAll = () => {
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -540,7 +562,8 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
     for (const { st, r, pw, ph } of visible) {
       const op = st.opacity ?? globalOp;
       const dFlag = (st.dark ?? globalDark) ? 1 : 0;
-      const key = `${Math.round(r.left * 2)},${Math.round(r.top * 2)},${pw},${ph},${st.radius.toFixed(1)},${op.toFixed(3)},${dFlag},${globalRefract},${globalMirror},${backdropVersion},${vpW}x${vpH}`;
+      const mFlag = st.mode === "menu" ? 1 : 0;
+      const key = `${Math.round(r.left * 2)},${Math.round(r.top * 2)},${pw},${ph},${st.radius.toFixed(1)},${op.toFixed(3)},${dFlag},${mFlag},${globalRefract},${globalMirror},${backdropVersion},${vpW}x${vpH}`;
       if (st.lastKey === key) continue;
       st.lastKey = key;
 
@@ -555,6 +578,7 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
       gl.uniform1f(u.dark, dFlag);
       gl.uniform1f(u.refract, globalRefract);
       gl.uniform1f(u.mirror, globalMirror);
+      gl.uniform1f(u.mode, mFlag);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // Direct pixel overwrite ("copy") skips an entire clearRect + alpha-blend pass per card
       st.ctx2d.globalCompositeOperation = "copy";
@@ -592,14 +616,20 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
         c.setAttribute("aria-hidden", "true");
         el.prepend(c);
       }
-      cards.set(el, { canvas: c, ctx2d: c.getContext("2d"), opacity: opts.opacity, dark: opts.dark, radius: readRadius(el), lastKey: "" });
+      cards.set(el, { canvas: c, ctx2d: c.getContext("2d"), opacity: opts.opacity, dark: opts.dark, mode: opts.mode || "card", radius: readRadius(el), lastKey: "" });
       ro.observe(el);
       schedule();
+    },
+    unmountCard(el) {
+      const st = cards.get(el);
+      if (!st) return;
+      ro.unobserve(el); st.canvas.remove(); cards.delete(el);
     },
     setOpacity(op) { globalOp = Math.max(0, Math.min(1, op)); schedule(); },
     setDark(d) { globalDark = Boolean(d); schedule(); },
     setRefract(on) { globalRefract = on ? 1 : 0; schedule(); },
     setMirror(on) { globalMirror = on ? 1 : 0; schedule(); },
+    renderSync: renderAll,
     refresh: schedule,
   };
 }
@@ -1223,11 +1253,12 @@ export function mountGlassTabs(host, { items = ["One", "Two", "Three"], activeIn
     const clear = Math.max(0, Math.min(1, clearS.x));
     const lo = Math.min(loS.x, hiS.x - 16), hi = Math.max(hiS.x, loS.x + 16);
     const w = hi - lo, cx = (lo + hi) * 0.5;
-    const isCrystal = clear > 0.03 && renderer.supported;
+    const isCrystal = clear > 0.02 && renderer.supported;
+    const blend = Math.min(1, clear * 3.2);
     restPill.style.left = `${lo.toFixed(1)}px`;
     restPill.style.width = `${w.toFixed(1)}px`;
-    restPill.style.opacity = isCrystal ? "0" : "1";
-    lensCanvas.style.opacity = isCrystal ? "1" : "0";
+    restPill.style.opacity = isCrystal ? String((1 - blend).toFixed(3)) : "1";
+    lensCanvas.style.opacity = isCrystal ? String(blend.toFixed(3)) : "0";
     if (!isCrystal) return;
 
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
@@ -1532,6 +1563,68 @@ export function mountDateReel(host, { items = [], initialIndex = 0, height = 216
 }
 
 /**
+ * 2.7 Drop-In WebGL2 Liquid Glass Menu / Dropdown / Popover (`onemorethink.dev` `GlassPopup` Optics!):
+ * NEVER leave secondary menus on plain flat CSS `backdrop-filter: blur(14px)`!
+ * Mounts `menuEl` onto the SAME shared WebGL2 engine in `mode: "menu"` (86% silky 16-tap frost + 14% crisp
+ * 42px edge refraction + MIRROR rim reflections + Frame 1 `opacity: 1.0` liquid pour spring + staggered item unblur).
+ */
+export function mountGlassMenu(triggerEl, menuEl, engine, { align = "right", opacity = 0.34, onOpenChange } = {}) {
+  menuEl.classList.add("lg-gl-card", "lg-l3-popover");
+  menuEl.style.transformOrigin = align === "left" ? "top left" : "top right";
+  menuEl.style.display = "none";
+  engine?.mountCard(menuEl, { mode: "menu", opacity });
+
+  let open = false, raf = 0, last = 0;
+  const sc = { x: 0.86, v: 0 }, radS = { x: 28, v: 0 };
+  const items = () => [...menuEl.querySelectorAll('[role="menuitem"], button, a')];
+
+  const setOpen = (next) => {
+    if (next === open) return;
+    open = next;
+    triggerEl?.setAttribute("aria-expanded", String(open));
+    onOpenChange?.(open);
+    if (open) {
+      menuEl.style.display = "block";
+      menuEl.style.opacity = "1";
+      sc.x = 0.86; sc.v = 0; radS.x = 28; radS.v = 0;
+      items().forEach((it, i) => {
+        it.style.transition = `filter 220ms ease ${i * 18}ms, opacity 200ms ease ${i * 18}ms`;
+        it.style.filter = "blur(5px)"; it.style.opacity = "0";
+      });
+      engine?.renderSync?.();
+      requestAnimationFrame(() => items().forEach((it) => { it.style.filter = "blur(0px)"; it.style.opacity = "1"; }));
+      if (!raf) {
+        last = performance.now();
+        const tick = (now) => {
+          const dt = Math.max(0.001, Math.min(0.033, (now - last) / 1000)); last = now;
+          const m1 = stepSpring(sc, 1.0, 22, 0.72, dt);
+          const m2 = stepSpring(radS, 20.0, 18, 0.85, dt);
+          menuEl.style.borderRadius = `${radS.x.toFixed(1)}px`;
+          menuEl.style.transform = `translateY(${((1 - sc.x) * -28).toFixed(1)}px) scale(${sc.x.toFixed(4)})`;
+          engine?.renderSync?.();
+          if (m1 || m2) raf = requestAnimationFrame(tick);
+          else { menuEl.style.transform = ""; raf = 0; engine?.renderSync?.(); }
+        };
+        raf = requestAnimationFrame(tick);
+      }
+    } else {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      menuEl.style.transition = "transform 150ms cubic-bezier(0.23,1,0.32,1), opacity 140ms ease";
+      menuEl.style.transform = "translateY(-4px) scale(0.95)";
+      menuEl.style.opacity = "0";
+      setTimeout(() => {
+        if (!open) { menuEl.style.display = "none"; menuEl.style.transition = ""; menuEl.style.transform = ""; menuEl.style.opacity = "1"; }
+      }, 155);
+    }
+  };
+
+  triggerEl?.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!open); });
+  document.addEventListener("click", (e) => { if (open && !menuEl.contains(e.target) && !triggerEl?.contains(e.target)) setOpen(false); });
+  window.addEventListener("keydown", (e) => { if (open && (e.key === "Escape" || (e.metaKey && e.key === "."))) { setOpen(false); triggerEl?.focus?.(); } });
+  return { open: () => setOpen(true), close: () => setOpen(false), toggle: () => setOpen(!open), isOpen: () => open };
+}
+
+/**
  * 2.3B Zero-WebGL Fallback ONLY: SVG Gooey metaball bridge with exact 0.50 alpha cutoff
  * (`shift = -contrast / 2` -> zero 2px silhouette bloat!). Keep sibling foreground buttons borderless!
  */
@@ -1628,8 +1721,8 @@ export function createSnellMapDataUrl(
       const depth = -sdf;
       if (depth >= bev) continue;
 
-      const u = 1.0 - depth / bev, us = u * 0.90, u2 = us * us;
-      const slope = (u2 * us) * Math.pow(Math.max(1.0 - u2 * u2, 0.012), -0.75);
+      const u = 1.0 - depth / bev, us = u * 0.94;
+      const slope = Math.pow(us, 1.55) / Math.sqrt(Math.max(1.0 - us * us, 0.03));
       const sx = px >= 0 ? 1 : -1, sy = py >= 0 ? 1 : -1;
       let gx, gy;
       if (cx > 1e-3 && cy > 1e-3) {
@@ -1664,10 +1757,10 @@ export function mountLiquidGlassAll(
     return { mount() {}, setOpacity() {}, setEnabled() {}, refresh() {}, destroy() {} };
   }
   const computeBlur = (el, op) => {
-    if (el.classList.contains("lg-l3-popover") || el.classList.contains("lg-l4-modal")) return 4.2;
-    const dockFloor = el.classList.contains("lg-l3") ? 4.4 : 0;
+    if (el.classList.contains("lg-l3-popover") || el.classList.contains("lg-l4-modal")) return 2.8;
+    const dockFloor = el.classList.contains("lg-l3") ? 3.2 : 0;
     const effOp = el.dataset.lgOp != null ? parseFloat(el.dataset.lgOp) : op;
-    return Math.max(dockFloor, smoothstep(0.0, 0.78, effOp) * 9.2);
+    return Math.max(dockFloor, smoothstep(0.0, 0.78, effOp) * 8.5);
   };
   const applyFilterStyle = (el, entry) => {
     const isOverlay = el.classList.contains("lg-l3-popover") || el.classList.contains("lg-l4-modal");
@@ -1688,9 +1781,9 @@ export function mountLiquidGlassAll(
     entry.lastW = wCss; entry.lastH = hCss; state.entries.set(el, entry);
     const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 24;
     const isPill = el.classList.contains("lg-pill") || radius >= Math.min(wCss, hCss) * 0.45;
-    const bevel = isPill ? Math.min(Math.min(wCss, hCss) * 0.48, 28) : Math.min(Math.min(wCss, hCss) * 0.36, 26);
-    const href = createSnellMapDataUrl(wCss, hCss, radius, bevel, { ior: isPill ? 1.66 : 1.64, steepness: isPill ? 1.78 : 1.76, isPill, maxDim: 256 });
-    const maxDispPx = isPill ? Math.min(Math.min(wCss, hCss) * 0.36, 17) : Math.min(bevel * 0.76, 19);
+    const bevel = isPill ? Math.min(Math.min(wCss, hCss) * 0.48, 30) : Math.min(Math.min(wCss, hCss) * 0.40, 32);
+    const href = createSnellMapDataUrl(wCss, hCss, radius, bevel, { ior: isPill ? 1.66 : 1.65, steepness: isPill ? 1.80 : 1.78, isPill, power: 2.0, maxDim: 256 });
+    const maxDispPx = isPill ? Math.min(Math.min(wCss, hCss) * 0.42, 22) : Math.min(bevel * 0.88, 26);
     const scaleG = maxDispPx * 2.0;
     const disp = Math.min(state.dispersion, 0.70 / Math.max(maxDispPx, 1));
     const blurStd = computeBlur(el, state.opacity);
@@ -1970,4 +2063,6 @@ export class FluidAxis {
     - **ActionButton / BUD merged `smin` bulge**: Leaving a merged droplet with `hy - dropR < smoothK` inside the parent pill (e.g., `r=16` inside `hy=20` at `k=11`) pulls the pill's top/bottom edges outward by `~1.5px` into a lopsided hump! Always shrink `dropR` below `hy - smoothK` (or ramp `k -> 0` for `t > 0.65` with `dropCx -> mainCx`) so merged silhouettes stay razor-straight!
     - **Slide to Confirm (`mountSlideToConfirm`) & Date Reel (`mountDateReel`)**: Use drop-in WebGL2 `mountSlideToConfirm()` (§2.5: real crystal water-droplet thumb + velocity stretch + translucent specular fill + crisp white confirmed text!) and `mountDateReel()` (§2.6: `cos(theta)` vertical foreshortening + top/bottom vertical fade mask so rows NEVER get hard-chopped in half + synchronized crisp center band!).
 21. **NEVER Clip a `p=4` Squircle Card Shader Inside a CSS `border-radius` (`p=2`) Canvas OR Stack `--lg-inner-caustic` on `.lg-gl-card`**: A `p=4` squircle sticks out `3.75px` past a CSS `border-radius: 28px` circle at 45°, chopping off `96%` of the `1.15px` Fresnel corner highlight so straight sides glow while all 4 corners go dark! Always use exact `sdRoundBox` (`p=2`) for `shape()` + `onemorethink.dev`'s `field()` (`fieldR = max(r, bevel)`) for refraction normals, drop `--lg-inner-caustic` from `.lg-gl-card`, and tint rim specular with real `MIRROR` backdrop environment color so every card's edge looks organic and unique!
-22. **NEVER Ship Weak `lod=1.76` / `u^3` "Transparent Box" Cards Over Blurry Pastel Fog OR Nest `.lg-gl-card` Buttons Inside `.lg-gl-card`**: Single-tap `textureLod(..., 1.76)` blurs by only `~2.5px` (neither frosted glass nor liquid glass!), and `u^3` bevel slope bends mid-bevel pixels by only `2.6px` — making cards look like plain transparent white rectangles! Always use the overhauled `createSharedWebGL2CardEngine()` (**9-tap Vogel-disk true blur** + **`pow(us, 1.55)/sqrt(1-us^2)` `36–48px` convex Snell refraction** + **7-tap RGB dispersion** + **3D glass thickness rim volume** + default `opacity = 0.26`), pair showcases with **sharp high-contrast backdrops** (`drawLiquidGlassDemoBackdrop()`), use **`.lg-glass-pill`** for buttons inside `.lg-gl-card` toolbars/docks (never nested `.lg-gl-card`!), and wire Snell/MIRROR demo switches directly to `engine.setRefract()` / `engine.setMirror()`!
+22. **NEVER Split Card Edges From Center ("Sharp Frame Around Blurry Middle") OR Leave Menus/Popovers on Flat CSS Blur**:
+    - **Monolithic Cards (`mode: "card"`)**: NEVER use `rimBlur = interiorBlur * 0.18` or `tintMix * (1 - 0.38)` or concentric dark/bright inner rings (`depthGroove`/`innerShoulder`) — they visually glue a separate sharp ring onto a flat blurry middle! Always use the v2.1 **16-tap SDF-masked per-tap-bent `sampleMonolithicGlass`** (`step(dt, 0.0)` + C^infinity `radialBend` reaching 72% inward + gentle whole-card convex magnification + `1.50×` saturation + silky whole-face sky dome sheen) so the ENTIRE card from center to rim reads as ONE unified solid piece of liquid glass!
+    - **WebGL2 Secondary Menus / Popovers / Dialogs (`mountGlassMenu` + `mode: "menu"`)**: NEVER leave dropdown menus or popovers on flat CSS `backdrop-filter: blur(14px)` or weak `u^3` SVG filters! Mount them on the SAME shared WebGL2 engine via `mountGlassMenu(trigger, menu, engine)` (`mode: "menu"`: 86% silky 16-tap frost + 14% crisp 42px edge refraction + `MIRROR` rim reflections + liquid pour spring + staggered item unblur + Frame 1 `opacity: 1.0`)!
