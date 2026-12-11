@@ -486,7 +486,7 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
         crisp.r = sampleScene(vpPx + bSharp * (1.0 + disp), 0.4).r;
         crisp.g = sampleScene(vpPx + bSharp, 0.4).g;
         crisp.b = sampleScene(vpPx + bSharp * (1.0 - disp), 0.4).b;
-        col = mix(col, crisp, 0.16 * pow(rr, 2.0));
+        col = mix(col, crisp, 0.14 * exp(-depth / 12.0));
       }
 
       // Unified 1.50x optical saturation & unified surface tint (NO -38% rim cutout -> 100% monolithic material!)
@@ -511,11 +511,12 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
       float domeCenter = clamp(1.0 - dot(np, np) * 0.28, 0.0, 1.0);
       col += mix(vec3(1.0), vec3(0.78, 0.90, 1.0), uDark) * (domeSky * domeCenter * mix(0.045, 0.032, uDark));
 
-      // Smooth continuous MIRROR outward neighbor color reflection wrapping gently around the curved edge
-      vec3 rimEnv = saturateCol(sampleScene(vpPx + rimGrad * 28.0, 2.0), 1.65);
+      // Physical grazing-angle MIRROR reflection strictly confined to the outer ~3-6px glass lip
+      // (NEVER use wide pow(rr, 4.2) across 72% card depth — that stamps a 40px shifted ghost of outside stripes!)
+      vec3 rimEnv = saturateCol(sampleScene(vpPx + rimGrad * 10.0, 2.8), 1.55);
       if (uMirror > 0.01) {
-        float mW = pow(rr, 4.2) * mix(0.46, 0.38, uDark) * uMirror;
-        col = mix(col, mix(col, rimEnv, 0.72) + rimEnv * 0.14, mW);
+        float mW = exp(-depth / 3.2) * mix(0.42, 0.34, uDark) * uMirror;
+        col = mix(col, mix(col, rimEnv, 0.65) + rimEnv * 0.12, mW);
       }
 
       // Clean 360deg corner-wrapping studio Fresnel rim (ZERO artificial concentric dark/bright picture-frame rings!)
@@ -523,7 +524,7 @@ export function createSharedWebGL2CardEngine(backdropCanvasOrImg, { opacity = 0.
       float specKey = pow(max(dot(rimGrad, L1), 0.0), 2.0);
       float specBnc = pow(max(dot(rimGrad, L2), 0.0), 2.6) * 0.55;
       float razor = exp(-depth / 1.30);
-      float softLip = pow(rr, 7.5) * 0.18;
+      float softLip = exp(-depth / 5.5) * 0.14;
       vec3 specTint = mix(mix(vec3(1.0), rimEnv * 0.5 + 0.5, 0.32), mix(vec3(0.88, 0.96, 1.0), rimEnv * 0.55 + 0.45, 0.40), uDark);
       float specL = (razor * (0.08 + specKey * 0.86 + specBnc * 0.46) + softLip * (0.35 + specKey * 0.65)) * mix(0.78, 0.66, uDark);
       col = (uDark > 0.5) ? (col + specTint * specL) : mix(col, specTint, clamp(specL * 0.84, 0.0, 0.80));
