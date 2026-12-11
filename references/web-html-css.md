@@ -1697,6 +1697,15 @@ export function createDomBackdropSnapper(engine, { root = document.body, exclude
   const ctx = canvas.getContext("2d");
   const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "HEAD"]);
   const hasVisibleColor = (c) => Boolean(c && c !== "transparent" && c !== "rgba(0, 0, 0, 0)");
+  const parseGrad = (bgImg, x, y, w, h) => {
+    if (!bgImg || !bgImg.includes("gradient(")) return null;
+    const cols = bgImg.match(/rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}/g);
+    if (!cols || !cols.length) return null;
+    if (cols.length === 1) return cols[0];
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));
+    return g;
+  };
 
   const drawWrapped = (text, rects, sx, sy) => {
     if (rects.length <= 1) {
@@ -1744,8 +1753,9 @@ export function createDomBackdropSnapper(engine, { root = document.body, exclude
         const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, w * 0.5, h * 0.5);
         ctx.save();
         ctx.globalAlpha = Math.min(1, parseFloat(cs.opacity) || 1);
-        if (hasVisibleColor(cs.backgroundColor)) {
-          ctx.fillStyle = cs.backgroundColor;
+        const gradFill = parseGrad(cs.backgroundImage, x, y, w, h);
+        if (hasVisibleColor(cs.backgroundColor) || gradFill) {
+          ctx.fillStyle = gradFill || cs.backgroundColor;
           ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.fill();
         }
         const bw = parseFloat(cs.borderTopWidth) || 0;
