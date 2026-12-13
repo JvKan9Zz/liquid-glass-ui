@@ -1,6 +1,10 @@
 # Liquid Glass Optical Shader & iGPU Pipeline (GLSL 330 / ES 300)
 
-Verified production parameters for inline Z-order GPU Liquid Glass (adaptable directly to OpenGL 3.3 Core, OpenGL ES 3.0, WebGL 2, WGSL, or Metal).
+**v2.3.0 native migration specification.** These are shader fragments and integration targets. Web/Chromium visual checks do not establish native compilation, pixel parity, timing or device acceptance. Validate the actual renderer, DPI, capture failures and frame cost on each target. On macOS prefer AppKit materials with system accessibility settings.
+
+- **card** — Standalone glass, continuous curved refraction and a longer cast shadow. Both themes map the raw 0–100% control once to 0–50% optical amount. Keep the clear endpoint prismatic. Avoid a separate bevel layer, inset trough or sharp frame over a blurred center.
+- **workbench** — Dense shells use the full control range, compact shadows and clean 12 px gutters. Preserve local Z-order capture, texture reuse, the 640 px Dual-Kawase cap and the pre-SDF flat-interior early return. Never port the Web 24-tap spiral as a native full-screen pass.
+- **Raised overlays** — Toasts, dialogs, Select, Menu, Dropdown and Popover use card at a fixed **50% controller position**. Pass 0.50 before mapping, giving 0.25 optical amount. Neither tint nor blur mix is forced to 0.50. Capture visible lower layers without the overlay itself. Keep elevation and palette separate from the optical profile. See [bindings and motion](cross-language-bindings.md).
 
 ---
 
@@ -84,33 +88,41 @@ float sdGlass(vec2 p, vec2 hs, float r, float power) {
 }
 ```
 
-Before computing `pow()` SDFs, normals, refraction, or shadows, check if the pixel lies strictly inside the flat interior (`hs - abs(p) >= bevel + 1.5`) when `fallback_mode == 0 && clarity_morph < 0.01 && pillness < 0.05`. Those ~85% of pixels execute only 1–2 texture lookups + `mix(color, tint, tint_mix)` and return immediately—using the **exact same `smoothstep(0.02, 0.92, blur_mix)` curve** as the bevel region so `depth == bevel` has zero C0 seam!
+Before computing `pow()` SDFs, normals, refraction, or shadows, check if the pixel lies strictly inside the flat interior (`hs - abs(p) >= bevel + 1.5`) when `fallback_mode == 0 && clarity_morph < 0.01 && pillness < 0.05`. On large flat panels the eligible fraction can be ~85%, depending on geometry. Only take this path where all edge terms vanish. Eligible pixels execute only 1–2 texture lookups + `mix(color, tint, tint_mix)` and return immediately—using the **exact same `smoothstep(0.02, 0.92, blur_mix)` curve** as the bevel region so `depth == bevel` has zero C0 seam!
 
 ### 3.2 Smooth `0% → 100%` Optical Curve & Dark-Mode Glare Guard
 
 ```glsl
-float amount = clamp(opacity, 0.0, 1.0) * (1.0 - cm);
-float dark = 1.0 - step(0.5, dot(tint, vec3(0.2126, 0.7152, 0.0722)));
-
-// Smooth 0%..72% blur ramp; UI overlays (backdrop_kind == 1) enforce 0.58 readability guardrail.
-float base_blur = smoothstep(0.0, 0.72, amount) * 0.96;
-float ui_guardrail = (backdrop_kind == 1) ? 0.58 : 0.0;
-float blur_mix = max(base_blur, ui_guardrail) * (1.0 - cm);
-
-// Smooth tint veil + dark-mode perceptual sRGB gamma boost (25..75% stays rich smoked glass, 0% stays pure clear).
-float base_tint_mix = mix(amount * 0.80, smoothstep(0.0, 1.0, amount) * 0.86, 0.5);
-float tint_mix = (dark > 0.5)
-    ? min(base_tint_mix + amount * (1.0 - amount) * 0.34, 0.88)
-    : base_tint_mix;
+// Uniforms: bool is_card, raised, dark_theme. The host passes opacity=0.50
+// and is_card=true for protected overlays. cm is zero on static surfaces.
+float dark = dark_theme ? 1.0 : 0.0;
+vec3 tint = (dark_theme ? (raised ? vec3(37,41,49) : vec3(27,30,36))
+                       : (is_card ? vec3(255) : vec3(248,251,255))) / 255.0;
+float a = clamp(opacity, 0.0, 1.0) * (is_card ? 0.50 : 1.0);
+float amount = a * (1.0 - cm);
+float blur_mix = smoothstep(0.0, 0.72, amount) * 0.96;
+float tint_mix;
+if (is_card) {
+    float anchor = dark_theme ? 0.62 : 0.58;
+    float slope_t = ((dark_theme ? 0.92 : 0.91) - anchor) / 0.70;
+    float f = a / 0.30;
+    tint_mix = a >= 0.30 ? anchor + (a - 0.30) * slope_t
+        : anchor * f + (anchor - 0.30 * slope_t) * f * (1.0 - f);
+} else {
+    tint_mix = dark_theme
+        ? min(0.06 + 0.74 * pow(a, 1.12) + 0.30 * a * (1.0 - a), 0.84)
+        : 0.04 + 0.70 * pow(a, 1.25);
+}
+tint_mix *= 1.0 - cm;
 
 // Soft-knee glare guard on dark clear glass (0..42%): suppresses harsh #FFF hotspots under white text.
 float glare_guard = (dark > 0.5 && cm < 0.25) ? (1.0 - smoothstep(0.0, 0.42, amount)) * 0.55 : 0.0;
 // protectExtremeGlare(c, strength): excess = smoothstep(0.76, 1.0, luma); return mix(c, c * 0.78, excess * strength);
 ```
 
-Recommended theme tint RGBs:
-- **Light Mode**: `vec3(242, 247, 255) / 255.0` (luminous ice white)
-- **Dark Mode**: `vec3(19, 28, 43) / 255.0` (deep obsidian slate)
+Use the same tint, blur weights and glare guard on both sides of the early-return boundary. Precompute uniform material terms on the host when possible. Reserve the clarity morph for manipulated controls. For a static card at 50% the automatic tint is about **0.5442 light / 0.5849 dark**. Compute foreground polarity from the actual composite.
+
+Dark tokens progress from page `#121418` to panel `#1B1E24` to raised `#252931`. Use `#E6E8EC` body, `#B6BDCA` secondary and `#A4C7FF` accent with local contrast checks. Light RGBs are white for card and `#F8FBFF` for workbench.
 
 ### 3.3 Bevel Geometry, Crease-Free Normal & Non-Inverting Snell Refraction
 
@@ -164,16 +176,27 @@ vec2 sample_uv = base_uv + vec2(total_px.x, -total_px.y) * dpi_scale / cap_alloc
 // any ring over uniform colors (over uniform backgrounds, refract_delta == 0 and disp_delta == 0!).
 float eff_disp = max(dispersion, cm * 0.12) * settle_att; // resting Full: 0.095, Balanced: 0.045
 float edge_blur = blur_mix * (1.0 - smoothstep(0.38, 1.0, u) * 0.65);
-vec3 g_ref = sampleBackdrop(sample_uv, edge_blur, u);
-vec3 refract_delta = (u > 0.28 && tint_mix > 0.05) ? (g_ref - flat_ref) : vec3(0.0);
-// RGB dispersion tap along refract_px * (eff_disp * smoothstep(0.28, 0.98, u)) -> disp_delta
-
-// Uniform center-to-bevel frost mix (NO inner dark meniscus!).
-color = mix(color, tint, tint_mix);
-if (quality >= 1 && tint_mix > 0.02) {
-    float bevel_env = smoothstep(0.30, 0.95, u) * settle_att;
-    color += refract_delta * (tint_mix * ((quality == 2) ? 0.34 : 0.22) * bevel_env);
-    color += disp_delta    * (tint_mix * ((quality == 2) ? 0.72 : 0.45) * bevel_env);
+// flat_ref is the same unbent, filtered interior sample used by the fast path.
+// sampleBackdrop must use the sharp source when the blur pyramid is absent.
+// flat_ref and g_ref use compatible source filtering. Compute disp_delta
+// from paired ±refract_px * eff_disp taps relative to the green sample.
+// Use identical weights and LOD. Both deltas vanish on uniform input.
+float edge = smoothstep(0.28, 0.98, u);
+if (quality >= 1) {
+    vec3 g_ref = sampleBackdrop(sample_uv, edge_blur, u);
+    vec2 offset_uv = vec2(refract_px.x, -refract_px.y) * eff_disp * dpi_scale / cap_alloc;
+    vec3 disp_delta = vec3(0.0);
+    if (edge > 0.0 && eff_disp > 0.0) {
+        disp_delta.r = sampleBackdrop(sample_uv + offset_uv, edge_blur, u).r - g_ref.r;
+        disp_delta.b = sampleBackdrop(sample_uv - offset_uv, edge_blur, u).b - g_ref.b;
+    }
+    vec3 refract_delta = g_ref - flat_ref;
+    float carry = mix(1.0, quality == 2 ? 0.34 : 0.22, tint_mix);
+    float prism = mix(1.0, quality == 2 ? 0.72 : 0.45, tint_mix);
+    color = mix(flat_ref, tint, tint_mix)
+          + edge * settle_att * (carry * refract_delta + prism * disp_delta);
+} else {
+    color = mix(flat_ref, tint, tint_mix);
 }
 
 // Fixed dual-lobe studio lighting (top-left key + bottom-right bounce).
@@ -204,20 +227,23 @@ vec4 out_glass = vec4(clamp(color, 0.0, 1.0) * alpha, alpha);
 pixel = (out_glass + out_shadow * (1.0 - alpha)) * eff_global_alpha;
 ```
 
-### 3.5 Living Glass Optics (Near-Zero iGPU Cost Enhancements)
+### 3.5 Living Glass Optics and iGPU Budget
 
-Distilled from production desktop tuning and open-source WebGL2 Liquid Glass studies (`bilalgursen/liquid-glass` v3.2). Every enhancement below runs **strictly in the ~15% outer bevel pixels** (completely skipped by the 85% flat interior fast path!) and adds **zero extra FBO captures**:
+Keep the extra optics in the bevel path and reuse captured textures. Native Full (0.095) and Balanced (0.045) are starting dispersion coefficients. Preserve the visible low-opacity fringe without tint gating. Check monochrome stripes, uniform gray and text at multiple scales. The flat center must stay neutral.
 
 1. **Outward Neighbor Rim Mirroring (`MIRROR` — Colored Rim Reflections, 1 Cached Tap)**:
    - Because local VRAM capture ALREADY pads `18–28px` outside the widget silhouette into `blurred`, sample `blurred` outward along `+grad` on outer rim pixels (`u > 0.45`) to bounce adjacent colored buttons and wallpaper accents softly onto the curved glass sidewall:
      ```glsl
-     if (quality == 2 && u > 0.45) {
+     if (quality == 2 && u > 0.45 && blur_valid) {
          vec2 mirror_uv = base_uv + vec2(grad.x, -grad.y) * (14.0 * dpi_scale) / cap_alloc;
          vec3 rim_env = texture(blurred, capToBlurUv(clampCapUv(mirror_uv))).rgb;
-         float mirror_w = smoothstep(0.45, 0.98, u) * fresnel * mix(0.28, 0.22, dark) * settle_att;
+         float depth = max(-d, 0.0); // signed distance in logical pixels
+         float mirror_w = exp(-depth / 3.2) * smoothstep(0.45, 0.98, u)
+                        * fresnel * mix(0.28, 0.22, dark) * settle_att;
          color = mix(color, max(color, rim_env * 1.15), mirror_w);
      }
      ```
+   - Set `blur_valid` only for a matching, current blur cache. Keep the contribution near the outer 3–6 logical px. For a physical-pixel SDF divide depth by dpi_scale once. Only the UV offset needs conversion back to texture pixels. A radius-relative mask alone produces shifted duplicate stripes on large corners. If blur was skipped, use a valid cached source mip for the same tap or skip MIRROR. Never read a stale blur texture or add a capture.
 2. **Subtle Discrete Button Click Glow (`GLOW` — Buttons ONLY, NEVER Cursor-Following Flashlight on Cards!)**:
    - **Hard Rule**: NEVER apply a cursor-following radial white spotlight / hover-glow blob onto cards, panels, or behind slider tracks (that looks like dated reveal-flashlight UI, NOT clean Apple Liquid Glass — `GlassCard` ALWAYS uses pure fixed dual-lobe studio Fresnel + `MIRROR` only!).
    - Reserve brief fixed-point internal luminance lift (`GLOW`, anchored strictly at `pointerdown`, NEVER tracking cursor movement!) for **discrete small glass buttons / menu item selection** (`0.0%` idle redraws once decayed):
@@ -235,7 +261,7 @@ Distilled from production desktop tuning and open-source WebGL2 Liquid Glass stu
 4. **Optional Adjacent-Button SDF Cohesion (`COHESION`, `melt(a, b, k)`)**:
    - Strictly for small grouped toolbar buttons placed `<= 6px` apart (never large shell cards): blend neighbor SDF `d_near` via polynomial smooth-min `float h = clamp(0.5 + 0.5 * (d_near - d) / k, 0.0, 1.0); d = mix(d_near, d, h) - k * h * (1.0 - h);` (`k = 2..6px`) to form a seamless liquid meniscus bridge with subtle light bleed (`~0.07`) across hovered neighbors.
 5. **What NOT to Port on Laptop iGPUs**:
-   - Keep **640px Dual-Kawase** blur (do NOT replace with a per-pixel 32-tap golden-angle spiral blur on large fullscreen panels).
+   - Keep **640px Dual-Kawase** blur (do NOT replace with a per-pixel 24-tap golden-angle spiral blur on large fullscreen panels).
    - Keep **per-region linear-sRGB adaptive ink** (never hardcode static light/dark card text colors over user wallpapers).
 
 ---

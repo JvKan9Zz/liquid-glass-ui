@@ -3,40 +3,21 @@
 [中文](./README.md) | [English](./README.en.md)
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-liquid--glass--ui-2563eb?style=flat-square)](./SKILL.md)
-[![Version](https://img.shields.io/badge/Version-v1.3.1-0ea5e9?style=flat-square)](./SKILL.md)
+[![Version](https://img.shields.io/badge/Version-v2.3.0-0ea5e9?style=flat-square)](./SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f172a?style=flat-square)](./LICENSE)
 [![Languages](https://img.shields.io/badge/Languages-Rust%20%7C%20C%2B%2B%20%7C%20Python%20%7C%20Java%20%7C%20C%23%20%7C%20Flutter%20%7C%20Web-0284c7?style=flat-square)](#多语言与跨平台支持矩阵)
 
-一套源自 [PortCanvas](https://github.com/JvKan9Zz/PortCanvas) 15 轮实窗光学调优、核显性能剖析、Web 实机像素/帧率基准验证，并融合 [`bilalgursen/liquid-glass`](https://github.com/bilalgursen/liquid-glass) 活体玻璃光学与微交互灵感的 **Apple 风格液态玻璃 UI（Liquid Glass UI）与 `L0–L4` 三光路多层阴影** 跨语言 Agent Skill。
+从 [PortCanvas](https://github.com/JvKan9Zz/PortCanvas) 提炼的跨平台 Agent Skill，用于设计、实现和验收液态玻璃界面。
 
-装上这份 Skill 后，你的 AI 编程助手（Antigravity / Claude Code / Codex / Cursor 等）在 **Web、Python、C++、Java/Kotlin、C#、Flutter、Rust、macOS** 下构建界面时，不再只生成平面的“普通毛玻璃（`blur()`）”，而是按平台能力直接落地**真 3D Snell 边缘弯曲折射、亚笔画级棱镜色散（$\le 1.5\text{px}$）、邻近彩边反射（`MIRROR`）、光标联动高光（`cursorLight`/`GLOW`）、`L0–L4` 负扩散三层阴影、`FluidAxis` 果冻胶囊与按钮拉拽（`PULL`）物理、以及线性亮度自适应字色**。
+## v2.3.0 核心升级
 
----
-
-## 核心特性
-
-1. **拒绝平面毛玻璃：真 3D Snell 边缘折射 + 亚笔画级棱镜色散**
-   - **原生 GPU / 跨语言着色器（GLSL 330 / ES 300 / SkSL / WGSL / HLSL / Impeller）**：Z 序就地帧缓冲捕获 + Dual-Kawase 640px 封顶模糊金字塔 + 85% 平坦内区预 SDF 极速早退 + 零均值色散穿透。
-   - **活体玻璃边缘光学（`v1.1.0` 新增）**：复用外围已捕获的 `blurred` 显存带实现零额外 FBO 的 **`MIRROR` 邻近元素彩光倒影**、鼠标悬停偏转高光（**`cursorLight`**）与点击内焦散光晕（**`GLOW`**）、浅色柔光彩霜高饱和曲线、以及相邻工具栏胶囊 **`COHESION` SDF 液滴融合桥接**。
-   - **Web / HTML / CSS（`v1.3.1` 默认即旗舰，实测 `277 fps` 滚动 + `0.0%` 空闲）**：
-     - **默认直接交付复制即跑的零依赖共享 WebGL2 旗舰引擎**（`createSharedWebGL2CardEngine().mountCard(el)` 覆盖卡片/面板/按钮/Dock/手风琴/吐司与 Tabs 透镜，硬件 Mipmap 连续中心→边缘渐变模糊、零分层、零嵌套 `backdrop-filter` 灰黑块、`MIRROR` 彩边倒影、`1.48×` 发光彩霜；一行调用 `mountWebGL2Control` 生成零暗框 3D 宝石水滴 `Switch`/`Checkbox`；`ensureGooeyAdhesionFilter()` / SDF `melt()` 实现 `ActionButton`/`BUD` 真实水滴粘连，跨 **Chrome / Edge / Safari / Firefox** 一致）；
-     - 浮层（`Menu`/`Popover`/`Dialog`）与动态 DOM 控件配套 Chromium 单流零分层 SVG（`σ=4.2` + `mountMicroLens`，严禁父子嵌套 `backdrop-filter`）；
-     - `SKILL.md` 置顶 **7 条防平庸/防丑硬红线**（严禁纯 CSS `blur(1.6px)` 假开关、严禁嵌套 `backdrop-filter` 灰黑 Tabs 透镜与 Switch 暗框、严禁卡片/滑块光标跟随手电筒光斑、严禁厚乳白 `L0` 盒盖死玻璃、强制 `Slide to Confirm` 全包裹填充条 `width = thumbRightX + pad` 与 `thumbRightX + 4px` 提示字遮罩）+ 交付前自动代码自检闸门，一句简单提示词即可稳定出精品。
-2. **多语言开箱即用（`v1.1.0` 新增 [`cross-language-bindings.md`](./references/cross-language-bindings.md)）**
-   - 覆盖 **Python（PySide6/PyQt6/`moderngl`）、C++（Dear ImGui / Qt 6 / SDL / Skia）、Java & Kotlin（Compose Skiko / LWJGL / JavaFX / Swing）、C#（Avalonia / SkiaSharp / WinUI 3）、Flutter（Impeller `ImageFilter.shader`）、Rust（Slint / FemtoVG / wgpu）、macOS 原生 `NSGlassEffectView` 与 Web**，内置无第三方依赖的 Python / C++17 / Java / JS `FluidAxis` 物理与 `16×10` 线性亮度字色检测源码。
-3. **连续平滑 `0% → 100%` 光学曲线与主题/字色彻底解耦**
-   - `0%` 晶透无白雾、`0% → 72%` 平滑磨砂、`100%` 发光彩霜；深色模式中段自动补偿感知伽马，二级弹窗/菜单/吐司锁定 50% 可读护栏；主题底色与按区域独立计算的线性亮度字色（$Y = c^{2.2}$）彻底分离，滚动全程零 GPU 回读卡顿。
-4. **默认 `L0–L4` 五级三光路多层阴影体系 + `8/12/16px` 间距语法**
-   - **Contact AO + 负扩散 Directional Key + 长尾 Atmospheric Ambient**，冷调石板靛蓝 / 黑曜石藏青影色，精准配合 `12px` 卡片缝隙清爽无脏溢。
-5. **全套液态组件交互状态机与解析式阻尼弹簧（`v1.2.0` 新增 [`component-choreography.md`](./references/component-choreography.md)）**
-   - 内置精确闭式解析阻尼弹簧求解器 `stepSpring(ω, ζ)` 与 `rubberBand`、全套组件 `SPRINGS` 预设与工程工作台推荐的 `QUICK` 快节拍；
-   - 完整覆盖 **`Checkbox`**（1.2× 外延清透玻璃帽 + 弹簧同步勾线）、**`Switch`**（按住/滑动期间自动 1.55× 晶透透镜化 + 轻甩惯性判定）、**`Slider` / `Tabs`**（静止零开销平面胶囊 → 移动态清透透镜 + 落位微闪）、**`Button`**（`PULL` 阻尼拉拽 + `COHESION` 融滴导光）、**`Action Button`**（`BUD` 多水滴错峰萌芽）、**`Menu` / `Dropdown` / `Popover`**（不对称液态倾倒 / `GOOEY` 液颈拉断 / 多弹簧 `MORPH`）、**`Dialog`**（居中 0.92→1.0 弹簧弹出 + 焦点陷阱 + `Cmd+.` / 首帧防黑闪）、**`Toast` / `Accordion` / `Slide to Confirm` / `Date Reel` / `Sweep`**，所有动画静止自动归零至 **0.0% 空闲 CPU/GPU**。
-
----
+- [22 项组件与动效](references/component-recipes.md) 逐一说明折射对象、运动几何、交互状态和恢复条件，标明已提供的帮助函数与需宿主组合的能力。
+- [Web 接入](references/web-html-css.md) 直接使用独立源码资产 [glass.mjs](assets/glass.mjs) 和 [glass.css](assets/glass.css)（安装时请完整保留 `assets/`）。独立卡片采用连续曲面折射、统一着色、低不透明度棱镜色散与远投影；密集工作台使用 `workbench` 紧凑阴影；弹层统一使用固定 50% 材质档（`{ mode: "card", opacity: 0.50 }`）、`popupHandoff` 收起交接与 Dialog 整面同步退场。
+- 跨平台语义对齐：暗色模式采用独立三阶色盘（`#121418` / `#1B1E24` / `#252931`），原生 GPU 管线保留 640px Dual-Kawase、平坦内区早退、就地 Z 序抓帧与 macOS 原生材质路线；Web 使用径向采样近似，性能与视觉验收均以目标平台实测为准。
 
 ## 快速安装
 
-本仓库将 `SKILL.md` 与 `references/` 置于根目录，可直接通过 CLI 或 `git clone` 一步安装：
+本仓库将 `SKILL.md`、`assets/` 与 `references/` 置于根目录，可直接通过 CLI 或 `git clone` 一步安装：
 
 ### 方式 1：使用 `skills` CLI（支持主流 Agent 一键安装）
 
@@ -73,7 +54,7 @@ git clone https://github.com/JvKan9Zz/liquid-glass-ui.git ~/.claude/skills/liqui
 
 ## 使用示例提示词
 
-- **Web**：*「使用 `liquid-glass-ui` 给我做一个带零分层 Snell 折射、亚笔画微色散、L0–L4 多层阴影和果冻导航栏的 Web 控制台。」*
+- **Web** · 用 liquid-glass-ui 做一张可拖动的液态玻璃音量卡片，带音量滑块和静音开关。
 - **Python**：*「按 `liquid-glass-ui` 用 PySide6 + QOpenGLWidget 给我做一个支持深浅主题与自适应字色的液态玻璃仪表盘。」*
 - **C++**：*「参考 `liquid-glass-ui` 的 `cross-language-bindings.md`，给我的 Dear ImGui OpenGL3 面板加上就地 Z 序液态玻璃、MIRROR 彩边倒影和三光路阴影。」*
 - **Java / Kotlin**：*「按 `liquid-glass-ui` 在 Compose Desktop（Skiko SkSL）或 JavaFX 里实现液态玻璃卡片与 L0–L4 阴影层级。」*
@@ -91,7 +72,7 @@ git clone https://github.com/JvKan9Zz/liquid-glass-ui.git ~/.claude/skills/liqui
 | **C# / .NET** | Avalonia UI / MAUI（`SkiaSharp.SKRuntimeEffect`）/ Silk.NET / WinUI 3 + Win2D HLSL | WinUI 3 `DesktopAcrylicController` / WPF 多层阴影 |
 | **Flutter / Dart** | Flutter 3.24+ Impeller（`BackdropFilter(filter: ImageFilter.shader(...))`） | `ImageFilter.blur` + 负扩散 `BoxShadow` L0–L4 |
 | **macOS 13–26+** | 系统原生 `NSGlassEffectView` / `NSVisualEffectView`（Plan B） | 自动遵循系统 `Reduce Transparency` 策略 |
-| **Web（HTML/CSS/JS/React）** | Chrome/Edge/Electron：单流零分层 SVG `<filter>`；全浏览器（含 Safari/Firefox）：单共享 WebGL2 上下文 | Safari/Firefox 纯 DOM 自动回退 CSS `blur()` + 内焦散 + 1.25px Fresnel 边 + L0–L4 阴影 |
+| **Web** | Shared WebGL2 · card / workbench / menu | SVG · CSS · native HTML |
 
 ---
 
@@ -99,14 +80,16 @@ git clone https://github.com/JvKan9Zz/liquid-glass-ui.git ~/.claude/skills/liqui
 
 | 文件 | 说明 |
 | --- | --- |
-| [`SKILL.md`](./SKILL.md) | 主控规范：多语言/平台决策矩阵、核心光学与活体玻璃法则、`L0–L4` 阴影总表与 5 步实施工作流 |
-| [`references/cross-language-bindings.md`](./references/cross-language-bindings.md) | **多语言实战指南（Python / C++ / Java & Kotlin / C# / Flutter）**：框架路由、Shader 方言映射与零依赖 `FluidAxis` / 线性亮度字色检测源码 |
-| [`references/optical-shader-glsl.md`](./references/optical-shader-glsl.md) | 生产级 GLSL 330 / ES 300 光学管线：Dual-Kawase 模糊、85% 内区早退、Snell 折射、**`MIRROR` 彩边倒影、`cursorLight`/`GLOW`、`COHESION` 液滴融合** |
-| [`references/web-html-css.md`](./references/web-html-css.md) | Web 全套代码：深浅主题 × 独立字色变量、**零分层 60fps 单流 SVG 引擎（$\le 1.5\text{px}$ 亚笔画微色散）**、`160×100` 缓存字色检测与 **跨浏览器共享 WebGL2 架构** |
+| [`SKILL.md`](./SKILL.md) | 任务入口、平台选择与验收原则 |
+| [`assets/glass.mjs`](./assets/glass.mjs) & [`assets/glass.css`](./assets/glass.css) | **Web 端源码事实基准**：共享 WebGL2 光学引擎（`card` / `workbench` / `menu`）、3D 控件、`FluidAxis`、`popupHandoff`、`createDomBackdropSnapper` 与深浅主题 CSS 变量 |
+| [`references/component-recipes.md`](./references/component-recipes.md) | **22 项组件配方速查**：逐一定义折射对象、运动几何、交互状态、恢复条件与本地导出覆盖度 |
+| [`references/web-html-css.md`](./references/web-html-css.md) | Web 端集成指南、档位选择、`popupHandoff`、胶囊几何与回退策略 |
+| [`references/cross-language-bindings.md`](./references/cross-language-bindings.md) | **多语言迁移指南（Rust / C++ / Python / Java & Kotlin / C# / Flutter）**：框架路由、Shader 方言映射与零依赖 `FluidAxis` / `stepSpring` / 线性亮度自适应字色示例 |
+| [`references/optical-shader-glsl.md`](./references/optical-shader-glsl.md) | 原生 GPU 光学管线（GLSL 330 / ES 300）：640px Dual-Kawase 模糊、平坦内区早退、Snell 折射、掠射唇边 `MIRROR`、`card`/`workbench` 分档与性能边界 |
 | [`references/multi-layer-shadows.md`](./references/multi-layer-shadows.md) | 三光路解析式高斯 CDF 多层阴影数学、精确预乘合成、小控件尺寸保护与纯 CSS `L0–L4` 变量 |
-| [`references/component-choreography.md`](./references/component-choreography.md) | **全套组件交互与动效规范（`v1.2.0` 新增）**：解析式 `stepSpring(ω, ζ)`、`QUICK` 节拍，以及 `Checkbox` / `Switch` / `Slider` / `Tabs` / `Button` / `Action Button (BUD)` / `Menu` / `Dropdown (GOOEY)` / `Popover (MORPH)` / `Dialog` / `Toast` / `Accordion` / `Slide to Confirm` / `Date Reel` / `Sweep` 完整状态机 |
-| [`references/interaction-and-adaptive-ink.md`](./references/interaction-and-adaptive-ink.md) | iOS 26/27 弹性按压、`FluidAxis` 果冻胶囊、`8/12/16px` 布局节奏与线性亮度自适应字色 |
-| [`references/pitfalls-and-qa-checklist.md`](./references/pitfalls-and-qa-checklist.md) | 15 条生产实战深坑复盘 + 11 项强制视觉/折射/性能 QA 验收清单 |
+| [`references/component-choreography.md`](./references/component-choreography.md) | **组件交互与动效规范**：解析式 `stepSpring(ω, ζ)`、`QUICK` 节拍，以及 15+ 核心控件与弹层状态机 |
+| [`references/interaction-and-adaptive-ink.md`](./references/interaction-and-adaptive-ink.md) | iOS 26/27 弹性按压、`FluidAxis` 果冻胶囊、暗色三阶色盘、`8/12/16px` 布局节奏与线性亮度自适应字色 |
+| [`references/pitfalls-and-qa-checklist.md`](./references/pitfalls-and-qa-checklist.md) | 15 条生产实战深坑复盘 + 完整视觉、折射、弹层退场、聚焦环与性能 QA 验收清单 |
 
 ---
 

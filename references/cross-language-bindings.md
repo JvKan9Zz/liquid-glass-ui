@@ -1,9 +1,8 @@
 # Multi-Language & Cross-Framework Liquid Glass Guide (Python, C++, Java/Kotlin, C#, Flutter)
 
-Drop-in architecture routing, reusable physics/ink helpers, and GPU shader integration patterns for building authentic **Liquid Glass UI** (Snell refraction, dispersion, `MIRROR` rim reflections, `L0–L4` 3-layer shadows, `FluidAxis` jelly physics, and `c^2.2` adaptive ink) across desktop and cross-platform languages.
+**v2.3.0 migration specification.** The examples define portable material and interaction behavior. Chromium results cover the Web implementation only. Compile, render, profile and verify each native backend separately. Preserve macOS AppKit materials (`NSGlassEffectView` where available, otherwise `NSVisualEffectView`) and accessibility preferences.
 
-> **Golden Rule Across Every Language**:
-> 1. **Tier 1 (True GPU Liquid Glass)** — Whenever the framework exposes OpenGL/GLES/Vulkan/Metal/WebGL2/SkSL/Impeller fragment shaders, reuse `BLUR_FRAG` + `GLASS_V2_FRAG` from [optical-shader-glsl.md](./optical-shader-glsl.md) + [multi-layer-shadows.md](./multi-layer-shadows.md) directly (only syntax differs: GLSL 330 ↔ GLSL ES 300 ↔ SkSL ↔ WGSL/HLSL).
+> 1. **Tier 1** — Adapt the [native optical pipeline](optical-shader-glsl.md) and [shadow math](multi-layer-shadows.md) to the actual API, texture orientation, alpha and shader dialect. Preserve inline Z-order local capture, texture reuse, 640 px Dual-Kawase and pre-SDF early return for eligible flat pixels (~85% on large panels, geometry dependent). Never port a Web 24-tap full-screen spiral to this path.
 > 2. **Tier 2 (2D Toolkit Fallback)** — If a GUI toolkit (e.g., Tkinter, plain Swing, plain JavaFX `Node` without JOGL/LWJGL) cannot run custom backdrop fragment shaders, deliver **frosted blur + crisp `1.25px` dual-lobe Fresnel rim + inner grazing caustic + `L0–L4` 3-layer negative-spread cool shadows + `FluidAxis` + `c^2.2` adaptive ink**, and clearly tell the user that real-time curved Snell refraction requires a GPU canvas/shader host.
 
 ---
@@ -20,6 +19,38 @@ Drop-in architecture routing, reusable physics/ink helpers, and GPU shader integ
 | **Rust** | **FemtoVG / Slint / wgpu / egui (`egui_glow`)** — direct inline Z-order `glBlitFramebuffer` / render pass | Software WCAG AAA fallback + OS `NSGlassEffectView` on macOS | GLSL 330 / ES 300 / WGSL |
 
 ---
+
+### Shared material contract
+
+Pass the original controller fraction to both the renderer and ink estimator. `card=true` maps it once to half range. Use `card=false` for a dense `workbench` at full range. `raised` selects the dark overlay color independently. For toasts, dialogs and secondary menus use `opacity=0.50, card=true, raised=true` regardless of workspace settings. This gives amount 0.25 and automatic tint weights 0.5442 light / 0.5849 dark. Neither tint nor blur is fixed to 0.5. Supply the already composited lower scene. If the host overrides tint, the estimator must consume that same override.
+
+Use page / panel / raised colors `#121418` / `#1B1E24` / `#252931`. Use `#E6E8EC` body, `#B6BDCA` secondary, `#A4C7FF` accent and dark ink on pale fills. Check actual local contrast. Preserve one continuous surface, including where the flat path ends. Keep clear-state dispersion (native Full 0.095, Balanced 0.045). Confine MIRROR to the grazing lip via `exp(-depth / 3.2)` in logical pixels. See the shader guide for DPI and cache handling.
+
+### Motion and interruption
+
+Match [glass.mjs](../assets/glass.mjs) for new component springs. The legacy FluidAxis examples below illustrate endpoint coupling separately. For analytical `stepSpring`, preserve x and v on retarget, including close → reopen. Use elapsed seconds, positive angular frequency w and damping ratio z ≥ 0. The Web reference uses its critical branch for z ≥ 0.9995.
+
+```text
+dt = clamp(dt, 0.001, 0.050)
+y = x - target
+if z >= 0.9995:
+    k = v + w*y
+    E = exp(-w*dt)
+    x = target + E*(y + k*dt)
+    v = E*(k - w*(y + k*dt))
+else:
+    d = w*sqrt(1-z*z)
+    b = (v + z*w*y)/d
+    C, S = cos(d*dt), sin(d*dt)
+    E = exp(-z*w*dt)
+    x = target + E*(y*C + b*S)
+    v = E*((b*d-z*w*y)*C - (y*d+z*w*b)*S)
+```
+
+For scale `max(1, abs(target))`, settle below position error 0.0005 × scale and speed 0.005 × scale. Snap to target, zero velocity, redraw the final geometry and stop scheduling when all axes settle. Reduced motion snaps immediately.
+
+- **popupHandoff** — Use one reversible progress p (0 trigger, 1 popup). Coverage is `smoothstep(0.07,0.68,p)`, trigger label is `1-smoothstep(0.52,0.76,p)`, and first content is `smoothstep(0.20,0.56,p)`. Stagger later rows only. Keep detached triggers visible. Remove the closing surface and hit area at zero coverage and restore focus. Never wait on an empty spring tail.
+- **Dialog** — Capture the visible backdrop before opening. Stop the opening spring at its current pose on dismissal. Fade the entire painted composite (glass, shadow, text and controls) and scrim from the same progress over about 150 ms. Keep the material at controller 50%. For native layers that lose their backdrop under parent opacity, fade a cached composite. Close once, release textures and return focus even on interruption. See [component choreography](component-choreography.md).
 
 ## 2. Python (PySide6 / PyQt6 / `moderngl`)
 
@@ -64,18 +95,28 @@ def detect_glass_ink(
     img_h: int,
     rect: tuple[int, int, int, int],
     *,
-    opacity: float = 0.35,
+    opacity: float = 0.30,
     dark_theme: bool = False,
+    card: bool = True,
+    raised: bool = False,
 ) -> str:
-    """16x10 golden-ratio stratified linear-sRGB (c^2.2) ink detector (<0.1ms in pure Python).
+    """16x10 golden-ratio stratified linear-sRGB (c^2.2) ink detector.
     Returns 'light' (white text) or 'dark' (charcoal text).
     """
-    tint = (19 / 255.0, 28 / 255.0, 43 / 255.0) if dark_theme else (242 / 255.0, 247 / 255.0, 255 / 255.0)
-    a = max(0.0, min(1.0, opacity))
-    ss = a * a * (3.0 - 2.0 * a)
-    tint_mix = 0.5 * (a * 0.80 + ss * 0.86)
-    if dark_theme:
-        tint_mix = min(0.88, tint_mix + a * (1.0 - a) * 0.34)
+    rgb = ((37, 41, 49) if raised else (27, 30, 36)) if dark_theme else (
+        (255, 255, 255) if card else (248, 251, 255))
+    tint = tuple(c / 255.0 for c in rgb)
+    a = max(0.0, min(1.0, opacity)) * (0.5 if card else 1.0)
+    if card:
+        anchor, end = (0.62, 0.92) if dark_theme else (0.58, 0.91)
+        slope = (end - anchor) / 0.70
+        t = a / 0.30
+        tint_mix = (anchor + (a - 0.30) * slope if a >= 0.30 else
+                    anchor * t + (anchor - 0.30 * slope) * t * (1 - t))
+    elif dark_theme:
+        tint_mix = min(0.06 + 0.74 * a ** 1.12 + 0.30 * a * (1 - a), 0.84)
+    else:
+        tint_mix = 0.04 + 0.70 * a ** 1.25
     inv = 1.0 - tint_mix
 
     rx, ry, rw, rh = rect
@@ -180,7 +221,8 @@ Dear ImGui maps **1-to-1** onto PortCanvas's inline Z-order architecture because
 ```cpp
 struct LiquidGlassCmd {
     float cx, cy, w, h, corner_radius;
-    float opacity = 0.35f;
+    float opacity = 0.30f; // raw controller fraction
+    bool card = true, raised = false;
     float shadow_elevation = 1.0f; // 0=L0, 1.0=L1, 1.6=L2, 2.4=L3, 2.95=L3+, 3.8=L4
     float shadow_pad = 24.0f;      // 24 (L1), 32 (L3), 36 (L3+), 56 (L4)
     float press_boost = 1.0f;
@@ -257,6 +299,29 @@ struct FluidAxis {
     }
 };
 
+// Use the same parameters as the shader for each sampled region.
+struct GlassMaterial {
+    float amount, tintMix;
+    std::uint32_t rgb;
+};
+inline GlassMaterial glassMaterial(float opacity, bool dark, bool card=true, bool raised=false) {
+    float a = std::clamp(opacity, 0.f, 1.f) * (card ? 0.5f : 1.f);
+    float weight;
+    if (card) {
+        float anchor = dark ? 0.62f : 0.58f;
+        float slope = ((dark ? 0.92f : 0.91f) - anchor) / 0.70f;
+        float t = a / 0.30f;
+        weight = a >= 0.30f ? anchor + (a - 0.30f) * slope
+            : anchor * t + (anchor - 0.30f * slope) * t * (1.f - t);
+    } else {
+        weight = dark ? std::min(0.06f + 0.74f * std::pow(a, 1.12f) + 0.30f*a*(1.f-a), 0.84f)
+                      : 0.04f + 0.70f * std::pow(a, 1.25f);
+    }
+    return {a, weight, dark ? (raised ? 0x252931u : 0x1B1E24u)
+                            : (card ? 0xFFFFFFu : 0xF8FBFFu)};
+}
+// Mix each normalized sRGB channel with its packed RGB channel by tintMix,
+// then accumulate linear Y and fraction above 0.18 before this decision.
 // Returns true -> white ink, false -> charcoal ink (deterministic for explicit UI changes).
 inline bool evalAdaptiveDarkDeterministic(float mean_linear_y, float bright_frac) {
     return !(mean_linear_y >= 0.235f && bright_frac >= 0.55f);
@@ -285,14 +350,30 @@ public final class LiquidGlassCore {
     /** 16x10 golden-ratio linear-sRGB (c^2.2) ink detector. Returns true for white ink, false for charcoal. */
     public static boolean detectDarkInkNeeded(
             BufferedImage cache, int rx, int ry, int rw, int rh, double opacity, boolean darkTheme) {
-        double a = Math.max(0.0, Math.min(1.0, opacity));
-        double ss = a * a * (3.0 - 2.0 * a);
-        double tintMix = 0.5 * (a * 0.80 + ss * 0.86);
-        if (darkTheme) tintMix = Math.min(0.88, tintMix + a * (1.0 - a) * 0.34);
+        return detectDarkInkNeeded(cache, rx, ry, rw, rh, opacity, darkTheme, true, false);
+    }
+
+    public static boolean detectDarkInkNeeded(
+            BufferedImage cache, int rx, int ry, int rw, int rh, double opacity, boolean darkTheme,
+            boolean card, boolean raised) {
+        double a = Math.max(0.0, Math.min(1.0, opacity)) * (card ? 0.5 : 1.0);
+        double tintMix;
+        if (card) {
+            double anchor = darkTheme ? 0.62 : 0.58;
+            double slope = ((darkTheme ? 0.92 : 0.91) - anchor) / 0.70;
+            double t = a / 0.30;
+            tintMix = a >= 0.30 ? anchor + (a - 0.30) * slope
+                : anchor * t + (anchor - 0.30 * slope) * t * (1.0 - t);
+        } else {
+            tintMix = darkTheme
+                ? Math.min(0.06 + 0.74 * Math.pow(a, 1.12) + 0.30*a*(1-a), 0.84)
+                : 0.04 + 0.70 * Math.pow(a, 1.25);
+        }
         double inv = 1.0 - tintMix;
-        double tr = (darkTheme ? 19 : 242) / 255.0;
-        double tg = (darkTheme ? 28 : 247) / 255.0;
-        double tb = (darkTheme ? 43 : 255) / 255.0;
+        int rgb = darkTheme ? (raised ? 0x252931 : 0x1B1E24) : (card ? 0xFFFFFF : 0xF8FBFF);
+        double tr = (rgb >> 16) / 255.0;
+        double tg = ((rgb >> 8) & 255) / 255.0;
+        double tb = (rgb & 255) / 255.0;
 
         int w = cache.getWidth(), h = cache.getHeight();
         int x0 = Math.max(0, Math.min(w - 1, rx));

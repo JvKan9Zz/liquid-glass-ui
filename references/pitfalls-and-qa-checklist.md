@@ -1,6 +1,6 @@
 # 15 Hard-Won Liquid Glass Pitfalls & Visual QA Checklist
 
-Battle-tested regression catalog from 15 rounds of live-window visual QA and profiling. Audit every single item before shipping.
+Battle-tested regression catalog from 15 rounds of live-window visual QA and profiling. Apply the checks for the target platform and components.
 
 ---
 
@@ -17,7 +17,7 @@ Battle-tested regression catalog from 15 rounds of live-window visual QA and pro
    - *Fix*: Avoid unnecessary outer `clip: true` around floating glass panels, AND make the renderer propagate the parent/screen `backdrop_target` FBO into rounded-rect clip layers.
 4. **Opacity Fade-In Pop/Darkening Jump on Modals & Menus**:
    - *Cause*: Wrapping a glass modal or context menu in a `< 1.0` parent opacity animation triggers a temporary offscreen FBO layer that lacks the screen backdrop or snaps when opacity hits `1.0`.
-   - *Fix*: Animate modals with vertical slide (`y` offset) + cached backdrop from Frame 1 at `opacity: 1.0` (fixed 50% glass directly on main FBO), with zero offscreen opacity ramp.
+   - *Fix*: Animate modals with vertical slide (`y` offset) + cached backdrop from Frame 1 at `opacity: 1.0` (fixed 50% card material-control tier directly on main FBO — not `tint=0.5`, CSS `opacity: 0.5`, or native `blur_mix=0.5`), with zero offscreen opacity ramp.
 5. **Single-Layer Shadows Looking Flat or Bleeding Into `12px` Gutters**:
    - *Cause*: One `smoothstep^3` or single `box-shadow` with `0` spread and identical padding for shell panels and modals.
    - *Fix*: Use the 3-layer analytical Gaussian-CDF shadow with negative spread (`in2`, `in3`) and distinct `L0–L4` elevation tiers. Cap backdrop VRAM capture padding at `<= 28px` even when L4 modal `shadow_pad = 56px`.
@@ -36,9 +36,9 @@ Battle-tested regression catalog from 15 rounds of live-window visual QA and pro
 10. **Simultaneous Opposite-Color Overlays Sharing One Polarity**:
     - *Cause*: Reporting only one floating rect when both a top preview card (over dark wallpaper) and a bottom button (over light wallpaper) are visible simultaneously.
     - *Fix*: Give every simultaneously visible floating surface its own rect + polarity property.
-11. **Mid-Gray (`#999999`) Dark 0% Trap on 50% Overlays**:
-    - *Cause*: Workspace at 0% over `#999999` picks dark ink, but a 50% dark-tinted tooltip/popover over `#999999` drops to dark luminance where dark ink falls below 3:1 contrast!
-    - *Fix*: Always compute each 50% overlay's luminance using its actual `50%` dark/light tint composited over its own screen region.
+11. **Mid-Gray (`#999999`) Dark 0% Trap on Fixed-50% Overlays**:
+    - *Cause*: Workspace at 0% over `#999999` picks dark ink, but a fixed 50% material-control dark overlay (tooltip/popover using card `0.50` tier) over `#999999` drops to dark luminance where dark ink falls below 3:1 contrast!
+    - *Fix*: Always compute each fixed-50% overlay's luminance using its actual card `0.50` material-control curve and theme surface token composited over its own screen region (never hardcode `tint=0.5`).
 12. **Punching Through Parent Frosted Glass (`cutout_local`) on High Opacity**:
     - *Cause*: Punching a hole through an `80%` Light frosted sidebar under a sliding bubble exposes raw dark wallpaper beneath black adaptive text.
     - *Fix*: Keep parent glass intact underneath sliding pills (`cutout = None`) in production multi-theme apps.
@@ -54,7 +54,7 @@ Battle-tested regression catalog from 15 rounds of live-window visual QA and pro
 
 ---
 
-## Part B: Mandatory 10-Point Visual & Performance QA Checklist
+## Part B: 11-Point Visual & Performance QA Checklist
 
 Before declaring any Liquid Glass implementation done, capture real rendered frames (on Windows use WGC / `cua-driver`, **never** legacy `PrintWindow` which returns solid white on OpenGL swapchains!) and verify:
 
@@ -62,10 +62,18 @@ Before declaring any Liquid Glass implementation done, capture real rendered fra
 - [ ] **2. Dark 0% / 35% / 100% Sweep**: Pure clear at 0% (extreme glare guarded), rich smoked obsidian at 35% (not washed-out grey), crisp white ink contrast throughout.
 - [ ] **3. Elevation Hierarchy (`L1 < L3 < L3+ < L4`)**: Side-by-side verification in BOTH Light & Dark themes that L4 modals visibly dominate L3+ popovers/menus, which visibly lift above L1 base shell panels, with zero clipping seams.
 - [ ] **4. `12px` Gutter Cleanliness**: Vertical/horizontal gaps between adjacent L1 shell panels stay clean with zero muddy shadow bleed across gutters.
-- [ ] **5. Opposite-Color Split Backdrop**: Top half `#0A0F1E` / bottom half `#F5F8FC` at Light 0%—simultaneous top overlay uses white ink, bottom button uses charcoal ink, both >= 4.5:1 contrast.
-- [ ] **6. Mid-Gray `#999999` Dark 0% Check**: Workspace and fixed-50% overlays (tooltip, context menu, modal) each choose independent legible ink polarities.
-- [ ] **7. Light → Dark → Light Roundtrip**: Returning to Light 25% produces bit-for-bit identical ink polarity as initial Light 25% (zero hysteresis drift).
+- [ ] **5. Opposite-Color Split Backdrop & Seam Contrast**: Top half `#0A0F1E` / bottom half `#F5F8FC` (or diagonal black/white split) at Light 0% and 30%—simultaneous top overlay uses white ink, bottom button uses charcoal ink, both >= 4.5:1 contrast; when a card straddles a high-contrast light/dark boundary, verify headings and labels on both sides stay clearly legible without washing into muted mid-grey.
+- [ ] **6. Mid-Gray `#999999` Dark 0% Check**: Workspace and fixed 50% material-control overlays (tooltip, context menu, modal using card `0.50` tier) each choose independent legible ink polarities.
+- [ ] **7. Light → Dark → Light Roundtrip**: Returning to Light 25% produces bit-for-bit identical ink polarity as initial Light 25% (zero hysteresis drift). Theme toggles switch directly by default (`Sweep` wave only when explicitly requested).
 - [ ] **8. Nested Floating Surfaces**: Floating bottom composer / FAB / popups render translucent glass (never black opaque rectangles).
 - [ ] **9. Dynamic Resize & Fullscreen**: Image/video wallpaper adapts cleanly between 4:3, 16:9, ultrawide, and fullscreen without stretching or over-zooming.
-- [ ] **10. Performance & Fallback Proof**: Resting idle CPU = `0.0%` & GPU 3D = `0.0%`; OS Reduce Transparency / capture-failure fallback renders crisp WCAG AAA readable cards on Frame 1.
-- [ ] **11. Monolithic Whole-Card Liquid Glass, Real-Time Scrolling DOM Refraction on Topbars/Menus/Toasts/Dialogs & 60fps Proof (Web & GPU)**: Inspect rendered pixels over **sharp high-contrast stripes, grids, and display typography** (`drawLiquidGlassDemoBackdrop()`) at `0%`, `26%`, and `68%` opacity—verify cards read as **ONE cohesive monolithic glass body** (ZERO sharp-frame-around-blurry-middle seam!): **16-tap SDF-masked per-tap-bent `radialBend` spiral** (`step(dt, 0.0)`, uniform blur & tint from center to rim, `radialRatio` reaching 72% inward, gentle whole-card convex magnification + `1.50×` vibrancy + silky whole-face sky dome sheen, continuous `MIRROR` reflections & 360° rounded-corner Fresnel rim with NO concentric dark/bright grooves, NO `--lg-inner-caustic`, `z-index: -1` canvas, `.lg-glass-pill` for nested toolbar/dock buttons), **fixed/sticky topbars, floating docks, secondary Menus/Popovers, Toasts, and L4 Dialogs use `mode: "menu"` / `mountGlassMenu()` + `createDomBackdropSnapper(engine)`** so they refract REAL scrolling HTML paper sections, headings, code blocks, and underlying L1 cards via GPU `uScroll` (NEVER piercing straight through white paper or L1 cards to raw wallpaper!), `Switch` keeps clean isotropic `1.55×` crystal expansion & `Checkbox` has zero dark border or canvas box, **`Tabs` (`mountGlassTabs`) use `FluidAxis` dual-endpoint jelly stretch/squash + WebGL2 crystal droplet**, `ActionButton`/`BUD` use unified WebGL2 SDF `smin` with zero merged hump, **`Slide to Confirm` (`mountSlideToConfirm`) has 4px concentric padding-box margins + `stretchS` jelly inertia + crisp white confirmed text**, **`Date Reel` (`mountDateReel`) has single-drum zero ghosting, zero top/bottom row chopping, and 1-row-per-notch wheel**, and `0.0%` idle CPU/GPU.
+- [ ] **10. Performance and fallback** — Check that settled surfaces stop scheduling frames. Measure idle and motion separately on target hardware. Disable GPU access and request reduced transparency, reduced motion and high contrast separately. Preserve readable text, focus, state and actions. Shader compilation alone proves no visual result.
+- [ ] **Dialog close & focus ring** — Sample the title, buttons, pane and scrim through the entire exit. Reject any frame with a visible empty glass plate. Test early cancellation, Escape, outside press, primary action, reduced motion, focus return and reopening. Verify keyboard and auto-focus rings follow each control's rounded contour and remain clearly visible (reject unrounded default rectangular outlines on pills or action links). Confirm overlay resources are released once.
+- [ ] **Popup close** — On Select, Menu, Dropdown and Popover, inspect the closing frames, especially the final button-sized silhouette. At least one label must remain visible wherever the overlay covers its trigger. Check rapid close → reopen, outside press, Escape focus restoration and reduced motion. Verify a stale timer cannot hide the reopened menu.
+- [ ] **Capsule landing** — At DPR 1 deliberately sample a 380×56 test capsule at scale(.36,.62), then finish or cancel the animation. Without manually refreshing after release, expect the temporary 137×35 canvas to return to 380×56. Check actual alpha contours against two 28 px semicircles. Repeat with stacked notices, hover expansion, narrow screens, reduced motion and DPR scaling. Reject clipped shadows, visible covered labels or a stale texture.
+- [ ] **Dark mode** — Check page, panel and raised surface separately. Verify primary, muted and accent text against the rendered background. Check menu focus, active controls, wallpaper extremes and return to light mode.
+- [ ] **Card dispersion** — Slide monochrome diagonal stripes behind the card at 0%, 30% and 100%. Inspect the glass pixels without labels. A small red/blue split should move with the bent detail and disappear with refraction off. Reject a colored outline on uniform gray, separated copies in the center, or a sharp ring over a frosted face.
+- [ ] **Card continuity regression** — Hold the scene fixed and replace the artwork with uniform mid-gray. Inspect a perpendicular pixel run from each edge through the first 24 CSS px, away from text and corners. After the thin outer glint, a dark trough or a second highlight that recovers toward the center indicates a false inner frame. Check light and dark at low and medium frost, then restore stripes and move the card to verify the bend survives. Test mirror on and off. Avoid a separate bevel band even with smooth interpolation.
+- [ ] **11. Optical and gesture regression** — Compare the same viewport, artwork and scroll offset in both versions. At 0%, 26% and 68% frost slide diagonal stripes, sharp type and a photo behind the glass. Verify a continuous rim, a quiet face, no halo or duplicated stripe, and shadow clearance. Try card, workbench and menu separately. Toggle refraction and mirror independently. Check that overlays see the actual content and never their own output. Verify the requested [component states](component-recipes.md), including reversal, cancellation, duplicate activation, rejected actions, remount, keyboard and small viewport.
+
+Verify notifications, dialogs and secondary menus against the fixed 50% card material-control tier (`{mode: "card", opacity: 0.50}`, never `tint=0.5`, CSS `opacity: 0.5`, or native `blur_mix=0.5`) in both themes at workspace slider positions 0%, 50% and 100%. Compare on the same underlying pixels. A changed backdrop may itself alter the result. Web card shadows have a separate floating profile. Test compact gutters on workbench surfaces. Keep platform verification boundaries explicit: Web Chromium checks validate the Web renderer only and never substitute for native GPU or macOS live-window verification.

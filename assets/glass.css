@@ -1,0 +1,312 @@
+/* ==========================================================================
+   PortCanvas Liquid Glass CSS System (Light & Dark x Independent Ink Polarity)
+   ========================================================================== */
+:root {
+  --lg-op: 0.26;
+  /* Pure-CSS fallback blur (Safari/Firefox when WebGL2 is unavailable) */
+  --lg-blur: calc(min(1, var(--lg-op) / 0.78) * 18px);
+  /* Luminous milk-glass vibrancy (1.36 -> 1.22 on Light so frosted cards glow!) */
+  --lg-sat: calc(1.36 - 0.14 * var(--lg-op));
+  /* Floating overlays (Menu, Popover, Dialog, Toast): crisp text + vivid rim bend */
+  --lg-overlay-blur: 14px;
+  --lg-overlay-sat: 1.32;
+
+  /* Theme-locked surface RGB (Light = luminous ice white) */
+  --lg-surface-rgb: 242 247 255;
+  --lg-tint-alpha: calc(var(--lg-op) * 0.72);
+  --lg-overlay-alpha: 0.36;
+
+  /* Dual-lobe studio Fresnel rim lighting (141 deg key + bottom-right bounce; NO cursor blob!) */
+  --lg-rim-key: rgba(255, 255, 255, 0.92);
+  --lg-rim-mid: rgba(255, 255, 255, 0.15);
+  --lg-rim-bounce: rgba(255, 255, 255, 0.56);
+
+  /* Crisp 0.5px crystal silhouette + inner grazing caustic (zero dark meniscus!) */
+  --lg-inner-caustic:
+    0 0 0 0.5px rgba(15, 23, 42, 0.08),
+    inset 0 1.5px 2.5px rgba(255, 255, 255, 0.68),
+    inset 0 -1.5px 2.5px rgba(15, 23, 42, 0.06),
+    inset 0 -1px 1.2px rgba(255, 255, 255, 0.28);
+
+  /* Fallback solid WCAG AAA base */
+  --lg-solid-bg: #f4f7fd;
+  --lg-solid-border: rgba(15, 23, 42, 0.14);
+
+  /* Default ink polarity (over genuinely light surface) */
+  --lg-ink: rgb(11 18 32);
+  --lg-muted: rgb(39 53 73);
+  --lg-ink-shadow: none;
+  /* Breathable L0 inset boxes (<= 26% white) — NEVER a 49% opaque milk wall burying glass! */
+  --lg-inner-card-bg: rgb(255 255 255 / calc(0.12 + 0.18 * var(--lg-op)));
+  --lg-inner-edge: rgba(15, 23, 42, 0.10);
+
+  /* 3-Layer Cool Slate-Indigo Elevation Shadows (L0 - L4) */
+  --lg-shadow-l0: none;
+  --lg-shadow-l1:
+    0 1px 3px -0.5px rgba(9, 19, 42, 0.068),
+    0 4px 11px -2.5px rgba(17, 32, 65, 0.082),
+    0 8px 22px -5px rgba(17, 32, 65, 0.055);
+  --lg-shadow-l2:
+    0 1.5px 4px -0.5px rgba(9, 19, 42, 0.082),
+    0 5px 14px -3px rgba(17, 32, 65, 0.100),
+    0 10px 26px -6px rgba(17, 32, 65, 0.070);
+  --lg-shadow-l3:
+    0 1.5px 5px -0.5px rgba(9, 19, 42, 0.097),
+    0 8px 20px -4px rgba(17, 32, 65, 0.122),
+    0 15px 34px -8px rgba(17, 32, 65, 0.090);
+  --lg-shadow-l3-popover:
+    0 2px 5px -0.5px rgba(9, 19, 42, 0.108),
+    0 9px 23px -4.5px rgba(17, 32, 65, 0.136),
+    0 18px 38px -9px rgba(17, 32, 65, 0.102);
+  --lg-shadow-l4:
+    0 2px 6px -0.5px rgba(9, 19, 42, 0.125),
+    0 12px 29px -5.5px rgba(17, 32, 65, 0.158),
+    0 22px 46px -10.5px rgba(17, 32, 65, 0.122);
+}
+
+[data-theme="dark"] {
+  --lg-surface-rgb: 19 28 43;
+  --lg-sat: calc(1.20 - 0.10 * var(--lg-op));
+  --lg-tint-alpha: min(0.88, calc(var(--lg-op) * 0.78 + var(--lg-op) * (1 - var(--lg-op)) * 0.44));
+  --lg-overlay-alpha: 0.52;
+  --lg-overlay-sat: 1.18;
+
+  --lg-rim-key: rgba(224, 242, 255, 0.62);
+  --lg-rim-mid: rgba(224, 242, 255, 0.09);
+  --lg-rim-bounce: rgba(224, 242, 255, 0.34);
+  --lg-inner-caustic:
+    0 0 0 0.5px rgba(255, 255, 255, 0.10),
+    inset 0 1px 1.5px rgba(214, 238, 255, 0.24),
+    inset 0 -1px 1.5px rgba(214, 238, 255, 0.09);
+
+  --lg-solid-bg: #181d26;
+  --lg-solid-border: rgba(255, 255, 255, 0.16);
+  --lg-ink: #f8fafc;
+  --lg-muted: #dbe4f0;
+  --lg-ink-shadow: 0 1px 2px rgba(2, 6, 18, 0.42);
+  --lg-inner-card-bg: rgb(15 23 42 / calc(0.14 + 0.30 * var(--lg-op)));
+  --lg-inner-edge: rgba(255, 255, 255, 0.14);
+
+  --lg-shadow-l1:
+    0 1px 3px -0.5px rgba(0, 2, 6, 0.20),
+    0 4px 11px -2.5px rgba(2, 6, 15, 0.22),
+    0 8px 22px -5px rgba(2, 6, 15, 0.14);
+  --lg-shadow-l2:
+    0 1.5px 4px -0.5px rgba(0, 2, 6, 0.23),
+    0 5px 14px -3px rgba(2, 6, 15, 0.26),
+    0 10px 26px -6px rgba(2, 6, 15, 0.17);
+  --lg-shadow-l3:
+    0 1.5px 5px -0.5px rgba(0, 2, 6, 0.27),
+    0 8px 20px -4px rgba(2, 6, 15, 0.30),
+    0 15px 34px -8px rgba(2, 6, 15, 0.21);
+  --lg-shadow-l3-popover:
+    0 2px 5px -0.5px rgba(0, 2, 6, 0.29),
+    0 9px 23px -4.5px rgba(2, 6, 15, 0.33),
+    0 18px 38px -9px rgba(2, 6, 15, 0.24);
+  --lg-shadow-l4:
+    0 2px 6px -0.5px rgba(0, 2, 6, 0.33),
+    0 12px 29px -5.5px rgba(2, 6, 15, 0.38),
+    0 22px 46px -10.5px rgba(2, 6, 15, 0.28);
+}
+
+[data-ink="light"] {
+  --lg-ink: #f8fafc;
+  --lg-muted: #dbe4f0;
+  --lg-ink-shadow: 0 1px 2px rgba(2, 6, 18, 0.42);
+  --lg-inner-edge: rgba(255, 255, 255, 0.22);
+}
+[data-ink="dark"] {
+  --lg-ink: rgb(11 18 32);
+  --lg-muted: rgb(39 53 73);
+  --lg-ink-shadow: none;
+  --lg-inner-edge: rgba(15, 23, 42, 0.14);
+}
+
+/* Flagship WebGL2 Card Host (isolation: isolate keeps z-index: -1 canvas strictly behind ALL card children!) */
+.lg-gl-card {
+  position: relative;
+  border-radius: 28px;
+  color: var(--lg-ink);
+  text-shadow: var(--lg-ink-shadow);
+  isolation: isolate;
+}
+.lg-gl-card > canvas.lg-gl-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
+.lg-gl-card > .lg-content { position: relative; z-index: 1; }
+
+/* CSS/SVG Liquid Glass Panel (overlays over live HTML text + WebGL2 fallback) */
+.lg-surface {
+  position: relative;
+  border-radius: 24px;
+  color: var(--lg-ink);
+  text-shadow: var(--lg-ink-shadow);
+  background: rgb(var(--lg-surface-rgb) / var(--lg-tint-alpha));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  isolation: isolate;
+}
+.lg-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(141deg, var(--lg-rim-key) 0%, var(--lg-rim-mid) 35%, var(--lg-rim-mid) 65%, var(--lg-rim-bounce) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.lg-l0-card {
+  border-radius: 14px;
+  background: var(--lg-inner-card-bg);
+  border: 1px solid var(--lg-inner-edge);
+  box-shadow: var(--lg-shadow-l0);
+}
+.lg-l1 { box-shadow: var(--lg-shadow-l1), var(--lg-inner-caustic); }
+.lg-l2 { box-shadow: var(--lg-shadow-l2), var(--lg-inner-caustic); }
+.lg-l3 {
+  border-radius: 20px;
+  box-shadow: var(--lg-shadow-l3), var(--lg-inner-caustic);
+  -webkit-backdrop-filter: blur(max(12px, var(--lg-blur))) saturate(1.24);
+  backdrop-filter: blur(max(12px, var(--lg-blur))) saturate(1.24);
+}
+/* CRITICAL: WebGL2 cards draw their own continuous 360deg corner-wrapping rim & refraction —
+   NEVER stack CSS --lg-inner-caustic or backdrop-filter on .lg-gl-card (causes straight-edge bars that vanish at corners!) */
+.lg-gl-card.lg-l1 { box-shadow: var(--lg-shadow-l1); }
+.lg-gl-card.lg-l2 { box-shadow: var(--lg-shadow-l2); }
+.lg-gl-card.lg-l3 { box-shadow: var(--lg-shadow-l3); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lg-gl-card.lg-l3-popover { background: transparent; box-shadow: var(--lg-shadow-l3-popover); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lg-gl-card.lg-l4-modal { background: transparent; box-shadow: var(--lg-shadow-l4); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lg-l3-popover {
+  border-radius: 16px;
+  background: rgb(var(--lg-surface-rgb) / var(--lg-overlay-alpha));
+  -webkit-backdrop-filter: blur(var(--lg-overlay-blur)) saturate(var(--lg-overlay-sat));
+  backdrop-filter: blur(var(--lg-overlay-blur)) saturate(var(--lg-overlay-sat));
+  box-shadow: var(--lg-shadow-l3-popover), var(--lg-inner-caustic);
+}
+.lg-l4-modal {
+  border-radius: 28px;
+  background: rgb(var(--lg-surface-rgb) / var(--lg-overlay-alpha));
+  -webkit-backdrop-filter: blur(var(--lg-overlay-blur)) saturate(var(--lg-overlay-sat));
+  backdrop-filter: blur(var(--lg-overlay-blur)) saturate(var(--lg-overlay-sat));
+  box-shadow: var(--lg-shadow-l4), var(--lg-inner-caustic);
+}
+
+/* Secondary Glass Pill Button INSIDE a parent .lg-gl-card (e.g. top bar / bottom dock):
+   NEVER nest a second .lg-gl-card inside a .lg-gl-card (it pierces straight through the parent glass to the raw wallpaper!) */
+.lg-glass-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 8px 14px;
+  border: 1px solid var(--lg-rim-key);
+  background: rgb(var(--lg-surface-rgb) / 0.34);
+  color: var(--lg-ink);
+  text-shadow: var(--lg-ink-shadow);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: var(--lg-shadow-l2), inset 0 1.5px 2px rgba(255, 255, 255, 0.65), inset 0 -1.5px 2px rgba(15, 23, 42, 0.10);
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+.lg-glass-pill:hover {
+  background: rgb(var(--lg-surface-rgb) / 0.48);
+}
+[data-theme="dark"] .lg-glass-pill {
+  background: rgb(255 255 255 / 0.12);
+  border-color: rgba(224, 242, 255, 0.28);
+  box-shadow: var(--lg-shadow-l2), inset 0 1px 1.5px rgba(224, 242, 255, 0.26), inset 0 -1.5px 2px rgba(0, 4, 14, 0.35);
+}
+
+/* 3D Micro-Lens Dome Specular Stack (for Chromium SVG Slider/Tabs lenses) */
+.lg-micro-lens {
+  position: relative;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow:
+    0 0 0 0.5px rgba(15, 23, 42, 0.16),
+    var(--lg-shadow-l2),
+    inset 0 1.5px 3px rgba(255, 255, 255, 0.80),
+    inset 0 -2px 4px rgba(15, 23, 42, 0.12),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.52);
+  isolation: isolate;
+}
+.lg-micro-lens::before {
+  content: "";
+  position: absolute; inset: 0; border-radius: inherit; padding: 1.25px; pointer-events: none; z-index: 2;
+  background: linear-gradient(150deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.18) 38%, rgba(255,255,255,0.12) 64%, rgba(255,255,255,0.72) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.lg-micro-lens::after {
+  content: "";
+  position: absolute; inset: 1.5px; border-radius: inherit; pointer-events: none; z-index: 2;
+  background:
+    radial-gradient(ellipse 76% 36% at 50% 8%, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.12) 56%, transparent 82%),
+    radial-gradient(ellipse 68% 26% at 50% 94%, rgba(255, 248, 235, 0.36) 0%, transparent 78%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lg-surface, .lg-l3-popover, .lg-l4-modal, .lg-gl-card {
+    background: var(--lg-solid-bg) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border: 1px solid var(--lg-solid-border);
+  }
+  .lg-surface::before, .lg-gl-card > canvas.lg-gl-layer { display: none !important; }
+}
+
+/* Shared by the reusable module and the offline example. */
+.lg-gl-card.lg-capsule { border-radius:999px; overflow:clip; }
+[data-theme="dark"] {
+  color-scheme:dark;
+  --lg-page:#121418;
+  --lg-panel:#1b1e24;
+  --lg-raised:#252931;
+  --lg-text:#e6e8ec;
+  --lg-secondary:#b6bdca;
+  --lg-accent:#a4c7ff;
+  --lg-on-accent:#152640;
+  --lg-stroke:rgb(205 221 247 / .18);
+  --lg-surface-rgb:27 30 36;
+  --lg-solid-bg:var(--lg-panel);
+  --lg-solid-border:var(--lg-stroke);
+  --lg-inner-edge:var(--lg-stroke);
+  --lg-inner-card-bg:rgb(37 41 49 / .62);
+  --lg-ink:var(--lg-text);
+  --lg-muted:var(--lg-secondary);
+}
+[data-theme="dark"] [data-ink="light"] {
+  --lg-ink:var(--lg-text);
+  --lg-muted:var(--lg-secondary);
+}
+[data-theme="dark"] :is(.lg-l3-popover,.lg-l4-modal) { --lg-solid-bg:var(--lg-raised); }
+[data-theme="dark"] .lg-gl-card {
+  outline:1px solid var(--lg-stroke);
+  outline-offset:-1px;
+}
+[data-theme="dark"] .lg-gl-card:focus-visible {outline:2px solid var(--lg-accent);outline-offset:2px}
+
+/* Standalone cards can cast a longer shadow. Dense workbench gutters keep L0–L4. */
+.lg-gl-card[data-lg-profile="card"]:where(:not(.lg-l3-popover,.lg-l4-modal)) {
+  box-shadow: 0 2px 5px -2px #08183033, 0 16px 32px -6px #08183026, 0 29px 58px -9px #08183026;
+}
+[data-theme="dark"] .lg-gl-card[data-lg-profile="card"]:where(:not(.lg-l3-popover,.lg-l4-modal)) {
+  box-shadow: 0 2px 6px #0003, 0 16px 32px -6px #0005, 0 29px 58px -9px #0004;
+}
+.lg-gl-card:not([data-lg-profile]) { background: rgb(var(--lg-surface-rgb) / .96); }

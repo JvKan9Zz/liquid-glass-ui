@@ -37,13 +37,19 @@ For horizontal segmented tabs and vertical navigation rails:
 
 ## 2. Adaptive Foreground Ink System (Zero GPU Readback)
 
+### Dark palette
+
+Set the theme on the document root. Use #121418 for the page, #1B1E24 for panels and #252931 for raised surfaces. Pair increasing lightness with a subtle single 1 px contour. Avoid duplicate inset bands. Use #E6E8EC for body text, #B6BDCA for secondary text and #A4C7FF for accents. Use dark ink on light accent fills. Preserve the light palette and local foreground adaptation.
+
+In Web projects, keep CSS variables in glass.css synchronized with the darkGlass palette used for WebGL tint and ink estimation. Test at least 4.5:1 for ordinary text including muted labels against the actual composited surface. Use the piecewise sRGB transfer function for contrast verification. The fast estimator below only selects ink. For a busy image, adjust the local text backing when polarity alone is insufficient.
+
 ### 2.1 Strict Separation: Theme RGB vs. Ink Polarity
 **Never conflate Theme (`dark`) with Foreground Polarity (`effective_dark`):**
 - **Surface Tint RGB is ALWAYS locked to Theme**:
   - Light Theme (`!dark`): luminous white/ice RGB (`rgba(255, 255, 255, ...)` / `#F2F7FF`), even over a black wallpaper!
-  - Dark Theme (`dark`): obsidian-slate RGB (`rgba(15, 23, 42, ...)` / `#131C2B`), even over a pure white wallpaper!
+  - Dark Theme (`dark`): the corresponding dark surface token, even over a pure white wallpaper!
 - **Foreground Text/Icon Color (`ink`, `muted`, `accent_ink`, `edge`) is locked to per-region `effective_dark`**:
-  - `effective_dark == true` → crisp pure white ink (`#F8FAFC`, muted `#DBE4F0`, subtle single-layer `y: 1px` dark text shadow at low opacity).
+  - `effective_dark == true` → soft off-white in dark mode (`#E6E8EC`, muted `#B6BDCA`, subtle single-layer `y: 1px` dark text shadow at low opacity).
   - `effective_dark == false` → deep charcoal ink (`rgb(11, 18, 32)`, muted `#273549`, **never** 4-way white/black text strokes!).
 - When `!inline_glass` (software / OS solid / high-contrast mode), always force `effective_dark = dark` (and use system `Palette` colors in High Contrast).
 
@@ -77,6 +83,6 @@ Using hysteresis on manual theme/opacity toggles causes **path-dependent bugs** 
   Apply `0.35s` EMA smoothing + `[0.235, 0.275]` hysteresis (`bright_frac` `[0.55, 0.65]`) + `0.80s` dwell cooldown + `220ms` sampling throttle to prevent text flashing during video playback.
 
 ### 2.4 Independent Multi-Layer & Simultaneous Overlay Modeling
-- **Stacked Glass Layers** (e.g., 50% Settings modal over 13% dark scrim over base workbench glass over wallpaper): composite all stacked layers sequentially in sRGB before decoding linear luminance!
+- **Stacked Glass Layers** (e.g., fixed 50% card material-control Settings modal over 13% dark scrim over base workbench glass over wallpaper): composite all stacked layers sequentially in sRGB using each layer's actual material curve before decoding linear luminance!
 - **Simultaneously Visible Floating Surfaces**: Every simultaneously visible floating glass surface (e.g., top-right preview card AND bottom-right scroll-to-bottom FAB AND open context menu) MUST report its own rect and consume its own independent `*-surface-dark` polarity—never let a top overlay's polarity leak onto a bottom button over opposite-colored wallpaper!
 - **Visibility-Gated Sampling**: Skip sampling hidden regions (modals, menus, tooltips, preview cards) completely on idle/video frames; trigger an immediate deterministic sample on the exact frame an overlay opens (cuts idle/video sampling passes by ~70%).
